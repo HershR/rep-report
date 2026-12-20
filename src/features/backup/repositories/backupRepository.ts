@@ -3,8 +3,9 @@ import { drizzle } from "drizzle-orm/expo-sqlite";
 import { File, type Directory } from "expo-file-system";
 import { backupDatabaseSync, openDatabaseSync, type SQLiteDatabase } from "expo-sqlite";
 
-import { db, sqlite, type Database } from "@/db/client";
+import { db, sqlite } from "@/db/client";
 import { APP_MIGRATIONS, LATEST_MIGRATION_MILLIS, runAppMigrations } from "@/db/init";
+import { insertDefaultAppSettings } from "@/db/seed";
 import { createExpoExecutor } from "@/db/expoExecutor";
 import { getLastAppliedMigrationMillis, MIGRATIONS_TABLE, runMigrations } from "@/db/migrate";
 import * as schema from "@/db/schema";
@@ -20,7 +21,6 @@ import {
   workoutTemplateSets,
   workoutTemplates,
 } from "@/db/schema";
-import { createUuid, nowUtc } from "@/db/utils";
 import { assessBackupVersion } from "@/features/backup/backupCompatibility";
 import {
   BackupFormatError,
@@ -106,21 +106,6 @@ export function deleteEverything(tx: Transaction): void {
   tx.delete(appSettings).run();
 }
 
-/**
- * Adds the default settings row when there is none. Synchronous, so it can
- * run inside a transaction. Every column but the id and timestamps takes its
- * schema default, which is the same set `seedDefaultAppSettings` writes.
- */
-export function insertDefaultSettingsIfMissing(target: Database | Transaction): void {
-  const existing = target.select({ id: appSettings.id }).from(appSettings).limit(1).get();
-  if (existing) return;
-  const timestamp = nowUtc();
-  target
-    .insert(appSettings)
-    .values({ id: createUuid(), createdAt: timestamp, updatedAt: timestamp })
-    .run();
-}
-
 function countRows(database: SQLiteDatabase, table: string): number {
   return database.getFirstSync<{ count: number }>(`SELECT count(*) AS count FROM "${table}"`)
     ?.count ?? -1;
@@ -190,7 +175,7 @@ function prepareBackup(backup: SQLiteDatabase): void {
     throw new BackupFormatError(NOT_A_BACKUP_MESSAGE);
   }
 
-  insertDefaultSettingsIfMissing(drizzle(backup, { schema }));
+  insertDefaultAppSettings(drizzle(backup, { schema }));
 }
 
 /**
@@ -253,7 +238,7 @@ export function restoreDatabaseFile(file: File, workDirectory: Directory): void 
 export function deleteAllData(): void {
   db.transaction((tx) => {
     deleteEverything(tx);
-    insertDefaultSettingsIfMissing(tx);
+    insertDefaultAppSettings(tx);
   });
   try {
     // Deleted rows otherwise linger in free pages until overwritten.

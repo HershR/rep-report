@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, ne, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import {
@@ -14,6 +14,11 @@ import {
   hasAnyRecord,
   type RecordSet,
 } from "@/features/personal-records/prRules";
+import {
+  RECORD_CANDIDATES_SQL,
+  summarizeRecordCandidates,
+  type RecordCandidateRow,
+} from "@/features/personal-records/recordCandidates";
 import type {
   ExercisePersonalRecords,
   ExercisePersonalRecordsSummary,
@@ -37,7 +42,7 @@ async function getQualifyingSets(
   const conditions = [
     eq(workoutSessions.status, "completed"),
     isNotNull(workoutSessions.completedAt),
-    eq(workoutSets.isCompleted, 1),
+    eq(workoutSets.isCompleted, true),
     ne(workoutSets.setType, "warmup"),
   ];
   if (filter.exerciseId) {
@@ -64,7 +69,18 @@ async function getQualifyingSets(
       workoutSessions,
       eq(workoutSessionExercises.workoutSessionId, workoutSessions.id),
     )
-    .where(and(...conditions));
+    .where(and(...conditions))
+    // In the order the sets were logged, as `RECORD_CANDIDATES_SQL` returns
+    // them: a tie within one session then goes to the same set on the
+    // exercise screen as in the Records list.
+    .orderBy(
+      asc(workoutSessions.completedAt),
+      asc(workoutSessions.id),
+      asc(workoutSessionExercises.orderIndex),
+      asc(workoutSessionExercises.id),
+      asc(workoutSets.orderIndex),
+      asc(workoutSets.id),
+    );
 
   return rows.flatMap((row) =>
     row.achievedAt === null ? [] : [{ ...row, achievedAt: row.achievedAt }],
@@ -120,46 +136,14 @@ export async function getExerciseSessionSeries(
   return computeSessionSeries(windowed);
 }
 
+/**
+ * Every exercise's records, for the Records list: one query that returns only
+ * the sets that could hold a record (see `RECORD_CANDIDATES_SQL`), rather than
+ * every finished set ever logged.
+ */
 export async function getAllPersonalRecords(): Promise<
   ExercisePersonalRecordsSummary[]
 > {
-  const sets = await getQualifyingSets();
-  if (sets.length === 0) return [];
-
-  const setsByExerciseId = new Map<string, QualifyingSet[]>();
-  for (const set of sets) {
-    const list = setsByExerciseId.get(set.exerciseId) ?? [];
-    list.push(set);
-    setsByExerciseId.set(set.exerciseId, list);
-  }
-
-  const exerciseRows = await db
-    .select({
-      id: exercises.id,
-      name: exercises.name,
-      category: exercises.category,
-      trackingType: exercises.trackingType,
-    })
-    .from(exercises)
-    .where(inArray(exercises.id, [...setsByExerciseId.keys()]));
-
-  const summaries: ExercisePersonalRecordsSummary[] = [];
-  for (const exerciseRow of exerciseRows) {
-    if (isDurationTracked(exerciseRow.trackingType)) continue;
-
-    const exerciseSets = setsByExerciseId.get(exerciseRow.id);
-    if (!exerciseSets || exerciseSets.length === 0) continue;
-
-    const records = computeRecords(exerciseRow.id, exerciseSets);
-    if (!hasAnyRecord(records)) continue;
-
-    summaries.push({
-      ...records,
-      exerciseName: exerciseRow.name,
-      exerciseCategory: exerciseRow.category,
-    });
-  }
-
-  summaries.sort((a, b) => a.exerciseName.localeCompare(b.exerciseName));
-  return summaries;
+  const rows = db.all<RecordCandidateRow>(sql.raw(RECORD_CANDIDATES_SQL));
+  return summarizeRecordCandidates(rows);
 }

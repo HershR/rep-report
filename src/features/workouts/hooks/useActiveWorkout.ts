@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   addExerciseToWorkout,
@@ -14,9 +14,20 @@ import {
   updateSet,
 } from "@/features/workouts/repositories/workoutRepository";
 import { invalidateWorkoutDerivedQueries } from "@/features/workouts/hooks/invalidateWorkoutDerivedQueries";
-import type { WorkoutSetInput } from "@/features/workouts/types";
+import type { WorkoutSessionDetails, WorkoutSetInput } from "@/features/workouts/types";
+import {
+  withExercise,
+  withoutExercise,
+  withoutSet,
+  withSet,
+} from "@/features/workouts/utils/activeWorkoutCache";
 
 export const ACTIVE_WORKOUT_QUERY_KEY = ["active-workout"] as const;
+
+/** The workout in progress as currently cached (what the screen shows). */
+export function readActiveWorkoutCache(queryClient: QueryClient): WorkoutSessionDetails | null {
+  return queryClient.getQueryData<WorkoutSessionDetails | null>(ACTIVE_WORKOUT_QUERY_KEY) ?? null;
+}
 
 export function useActiveWorkout() {
   const queryClient = useQueryClient();
@@ -65,48 +76,91 @@ export function useActiveWorkout() {
     },
   });
 
+  /**
+   * Live-workout writes return just the row they wrote; this applies it to the
+   * cached session, so the screen updates without re-reading the session. If
+   * the cache doesn't hold that session (it was reset meanwhile), it's re-read
+   * instead.
+   */
+  const patchActiveWorkoutCache = (
+    sessionId: string,
+    patch: (session: WorkoutSessionDetails) => WorkoutSessionDetails,
+  ) => {
+    const current = readActiveWorkoutCache(queryClient);
+    if (current?.id === sessionId) {
+      queryClient.setQueryData(ACTIVE_WORKOUT_QUERY_KEY, patch(current));
+    } else {
+      void queryClient.invalidateQueries({ queryKey: ACTIVE_WORKOUT_QUERY_KEY });
+    }
+  };
+
+  /**
+   * A live-workout write that failed may have failed because the workout ended
+   * elsewhere (the repository refuses to write into it), so re-read what's
+   * really in progress. The global mutation toast reports the failure.
+   */
+  const resyncActiveWorkout = () => {
+    void queryClient.invalidateQueries({ queryKey: ACTIVE_WORKOUT_QUERY_KEY });
+  };
+
   const renameMutation = useMutation({
     mutationFn: (input: { sessionId: string; name: string }) =>
       renameWorkoutSession(input.sessionId, input.name),
-    onSuccess: (data) => {
-      setActiveWorkoutCache(data);
+    onSuccess: (row) => {
+      patchActiveWorkoutCache(row.id, (session) => ({ ...session, ...row }));
     },
+    onError: resyncActiveWorkout,
   });
 
   const addExerciseMutation = useMutation({
     mutationFn: (input: { workoutSessionId: string; exerciseId: string }) => addExerciseToWorkout(input),
-    onSuccess: (data) => {
-      setActiveWorkoutCache(data);
+    onSuccess: (exercise) => {
+      patchActiveWorkoutCache(exercise.workoutSessionId, (session) =>
+        withExercise(session, exercise),
+      );
     },
+    onError: resyncActiveWorkout,
   });
 
   const addSetMutation = useMutation({
-    mutationFn: (input: { workoutSessionExerciseId: string } & WorkoutSetInput) => addSetToWorkout(input),
-    onSuccess: (data) => {
-      setActiveWorkoutCache(data);
+    mutationFn: (
+      input: { workoutSessionId: string; workoutSessionExerciseId: string } & WorkoutSetInput,
+    ) => addSetToWorkout(input),
+    onSuccess: (set, input) => {
+      patchActiveWorkoutCache(input.workoutSessionId, (session) => withSet(session, set));
     },
+    onError: resyncActiveWorkout,
   });
 
   const removeExerciseMutation = useMutation({
     mutationFn: (input: { workoutSessionId: string; workoutSessionExerciseId: string }) =>
       removeExerciseFromWorkout(input.workoutSessionId, input.workoutSessionExerciseId),
-    onSuccess: (data) => {
-      setActiveWorkoutCache(data);
+    onSuccess: (_, input) => {
+      patchActiveWorkoutCache(input.workoutSessionId, (session) =>
+        withoutExercise(session, input.workoutSessionExerciseId),
+      );
     },
+    onError: resyncActiveWorkout,
   });
 
   const updateSetMutation = useMutation({
-    mutationFn: (input: { setId: string } & WorkoutSetInput) => updateSet(input.setId, input),
-    onSuccess: (data) => {
-      setActiveWorkoutCache(data);
+    mutationFn: (input: { workoutSessionId: string; setId: string } & WorkoutSetInput) =>
+      updateSet(input.workoutSessionId, input.setId, input),
+    onSuccess: (set, input) => {
+      patchActiveWorkoutCache(input.workoutSessionId, (session) => withSet(session, set));
     },
+    onError: resyncActiveWorkout,
   });
 
   const deleteSetMutation = useMutation({
-    mutationFn: (setId: string) => deleteSet(setId),
-    onSuccess: (data) => {
-      setActiveWorkoutCache(data);
+    mutationFn: (input: { workoutSessionId: string; setId: string }) =>
+      deleteSet(input.workoutSessionId, input.setId),
+    onSuccess: (_, input) => {
+      patchActiveWorkoutCache(input.workoutSessionId, (session) =>
+        withoutSet(session, input.setId),
+      );
     },
+    onError: resyncActiveWorkout,
   });
 
   return {

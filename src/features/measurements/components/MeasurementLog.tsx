@@ -3,7 +3,6 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Text } from "@/components/ui/text";
-import type { Measurement } from "@/db/schema";
 import { MeasurementEditSheet } from "@/features/measurements/components/MeasurementEditSheet";
 import { MeasurementEntryForm } from "@/features/measurements/components/MeasurementEntryForm";
 import { MeasurementHistoryList } from "@/features/measurements/components/MeasurementHistoryList";
@@ -17,6 +16,7 @@ import {
 } from "@/features/measurements/measurementInput";
 import {
   MEASUREMENT_LABELS,
+  type Measurement,
   type SupportedMeasurementType,
 } from "@/features/measurements/types";
 import { useAppSettings } from "@/features/profile/hooks/useAppSettings";

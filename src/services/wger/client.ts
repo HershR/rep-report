@@ -42,6 +42,27 @@ export class WgerOfflineError extends WgerUnavailableError {
   }
 }
 
+/**
+ * Whether a failed WGER request is worth another try. When WGER is unreachable
+ * a retry fails the same way, only later - offline used to mean ~7s of spinner
+ * before any message - so only other failures (an HTTP error, a bad body) get
+ * TanStack Query's usual three attempts.
+ */
+export function shouldRetryWgerRequest(
+  failureCount: number,
+  error: Error,
+): boolean {
+  return !(error instanceof WgerUnavailableError) && failureCount < 3;
+}
+
+/**
+ * The exercise catalog changes on WGER's schedule, not the user's, so a search
+ * or an exercise fetched once stays fresh for the day and stays cached a while
+ * after its screen closes - going back to a search doesn't refetch it.
+ */
+export const WGER_STALE_TIME_MS = 24 * 60 * 60 * 1000;
+export const WGER_GC_TIME_MS = 60 * 60 * 1000;
+
 export type WgerRequestOptions = {
   /** Cancels the request, e.g. TanStack Query's signal when the key changes. */
   signal?: AbortSignal;

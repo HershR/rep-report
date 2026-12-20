@@ -1,7 +1,7 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, count, countDistinct, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { chunk, createUuid, nowUtc } from "@/db/utils";
+import { chunk, createUuid, groupBy, nowUtc } from "@/db/utils";
 import {
   exercises,
   workoutTemplateSets,
@@ -13,93 +13,121 @@ import type {
   WorkoutTemplate,
   WorkoutTemplateDraft,
   WorkoutTemplateExercise,
-  WorkoutTemplateSet,
+  WorkoutTemplateSummary,
 } from "@/features/templates/types";
 
-async function hydrateTemplate(
-  templateId: string,
-): Promise<WorkoutTemplate | null> {
-  const [template] = await db
-    .select()
-    .from(workoutTemplates)
-    .where(eq(workoutTemplates.id, templateId))
-    .limit(1);
-  if (!template) return null;
-
-  const templateExerciseRows = await db
-    .select()
-    .from(workoutTemplateExercises)
-    .where(eq(workoutTemplateExercises.templateId, templateId))
-    .orderBy(asc(workoutTemplateExercises.orderIndex));
-
-  if (templateExerciseRows.length === 0) {
-    return { ...template, exercises: [] };
-  }
-
+/**
+ * Every template's exercises (with the exercise itself) and target sets, in
+ * order, keyed by template id; or just one template's. Two queries whatever
+ * the number of templates - the list used to cost four per template.
+ */
+async function loadTemplateExercises(
+  templateId?: string,
+): Promise<Map<string, WorkoutTemplateExercise[]>> {
+  const forTemplate = templateId
+    ? eq(workoutTemplateExercises.templateId, templateId)
+    : undefined;
   const exerciseRows = await db
-    .select()
-    .from(exercises)
-    .where(
-      inArray(
-        exercises.id,
-        templateExerciseRows.map((row) => row.exerciseId),
-      ),
-    );
+    .select({ templateExercise: workoutTemplateExercises, exercise: exercises })
+    .from(workoutTemplateExercises)
+    .innerJoin(exercises, eq(exercises.id, workoutTemplateExercises.exerciseId))
+    .where(forTemplate)
+    .orderBy(asc(workoutTemplateExercises.orderIndex));
+  if (exerciseRows.length === 0) return new Map();
 
-  const setsRows = await db
-    .select()
+  const setRows = await db
+    .select({ set: workoutTemplateSets })
     .from(workoutTemplateSets)
-    .where(
-      inArray(
-        workoutTemplateSets.templateExerciseId,
-        templateExerciseRows.map((row) => row.id),
-      ),
+    .innerJoin(
+      workoutTemplateExercises,
+      eq(workoutTemplateExercises.id, workoutTemplateSets.templateExerciseId),
     )
+    .where(forTemplate)
     .orderBy(asc(workoutTemplateSets.orderIndex));
+  const setsByTemplateExercise = groupBy(
+    setRows.map((row) => row.set),
+    (set) => set.templateExerciseId,
+  );
 
-  const exerciseMap = new Map(exerciseRows.map((row) => [row.id, row]));
-  const setsByTemplateExercise = new Map<string, WorkoutTemplateSet[]>();
-  for (const set of setsRows) {
-    const list = setsByTemplateExercise.get(set.templateExerciseId) ?? [];
-    list.push(set as WorkoutTemplateSet);
-    setsByTemplateExercise.set(set.templateExerciseId, list);
-  }
-
-  const hydratedExercises: WorkoutTemplateExercise[] = templateExerciseRows
-    .map((templateExercise) => {
-      const exercise = exerciseMap.get(templateExercise.exerciseId);
-      if (!exercise) return null;
-      return {
-        ...templateExercise,
-        exercise: mapRowToExercise(exercise),
-        sets: setsByTemplateExercise.get(templateExercise.id) ?? [],
-      };
-    })
-    .filter((item): item is WorkoutTemplateExercise => Boolean(item));
-
-  return {
-    ...template,
-    exercises: hydratedExercises,
-  };
+  const hydrated: WorkoutTemplateExercise[] = exerciseRows.map(
+    ({ templateExercise, exercise }) => ({
+      ...templateExercise,
+      exercise: mapRowToExercise(exercise),
+      sets: setsByTemplateExercise.get(templateExercise.id) ?? [],
+    }),
+  );
+  return groupBy(hydrated, (row) => row.templateId);
 }
+
+/**
+ * One template's exercises and target sets, in order. Starting a workout from
+ * a template reads its plan through this too.
+ */
+export async function getTemplateExercises(
+  templateId: string,
+): Promise<WorkoutTemplateExercise[]> {
+  return (await loadTemplateExercises(templateId)).get(templateId) ?? [];
+}
+
+/**
+ * Names sort case-insensitively ("push day" before "Upper"); the id settles
+ * equal names, so the full list and the summaries always agree on the order.
+ */
+const templateOrder = [
+  sql`${workoutTemplates.name} COLLATE NOCASE`,
+  asc(workoutTemplates.id),
+];
 
 export async function getWorkoutTemplateById(
   id: string,
 ): Promise<WorkoutTemplate | null> {
-  return hydrateTemplate(id);
+  const [template] = await db
+    .select()
+    .from(workoutTemplates)
+    .where(eq(workoutTemplates.id, id))
+    .limit(1);
+  if (!template) return null;
+  return { ...template, exercises: await getTemplateExercises(id) };
 }
 
 export async function getWorkoutTemplates(): Promise<WorkoutTemplate[]> {
-  const rows = await db
+  const templates = await db
     .select()
     .from(workoutTemplates)
-    .orderBy(asc(workoutTemplates.name));
-  const templates = await Promise.all(
-    rows.map((row) => hydrateTemplate(row.id)),
-  );
-  return templates.filter((template): template is WorkoutTemplate =>
-    Boolean(template),
-  );
+    .orderBy(...templateOrder);
+  if (templates.length === 0) return [];
+  const exercisesByTemplate = await loadTemplateExercises();
+  return templates.map((template) => ({
+    ...template,
+    exercises: exercisesByTemplate.get(template.id) ?? [],
+  }));
+}
+
+/**
+ * Every template's name and counts, in list order: what Home and the start
+ * sheet show, in one query rather than loading every exercise and set.
+ */
+export async function getTemplateSummaries(): Promise<
+  WorkoutTemplateSummary[]
+> {
+  return db
+    .select({
+      id: workoutTemplates.id,
+      name: workoutTemplates.name,
+      exerciseCount: countDistinct(workoutTemplateExercises.id),
+      setCount: count(workoutTemplateSets.id),
+    })
+    .from(workoutTemplates)
+    .leftJoin(
+      workoutTemplateExercises,
+      eq(workoutTemplateExercises.templateId, workoutTemplates.id),
+    )
+    .leftJoin(
+      workoutTemplateSets,
+      eq(workoutTemplateSets.templateExerciseId, workoutTemplateExercises.id),
+    )
+    .groupBy(workoutTemplates.id)
+    .orderBy(...templateOrder);
 }
 
 export async function deleteWorkoutTemplate(id: string): Promise<void> {

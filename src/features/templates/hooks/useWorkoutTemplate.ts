@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  invalidateTemplateQueries,
+  templateQueryKey,
+} from "@/features/templates/hooks/templateQueryKeys";
+import {
   getWorkoutTemplateById,
   saveWorkoutTemplate,
 } from "@/features/templates/repositories/templateRepository";
@@ -11,7 +15,7 @@ export function useWorkoutTemplate(templateId?: string) {
   const queryClient = useQueryClient();
 
   const templateQuery = useQuery({
-    queryKey: ["workout-template", templateId],
+    queryKey: templateQueryKey(templateId),
     enabled: Boolean(templateId),
     queryFn: () => getWorkoutTemplateById(templateId as string),
   });
@@ -19,12 +23,11 @@ export function useWorkoutTemplate(templateId?: string) {
   const saveMutation = useMutation({
     mutationFn: (draft: WorkoutTemplateDraft) =>
       saveWorkoutTemplate(templateId ?? null, draft),
-    onSuccess: async (savedId) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["workout-templates"] }),
-        queryClient.invalidateQueries({ queryKey: ["workout-template", savedId] }),
-      ]);
-    },
+    onSuccess: (savedId) =>
+      invalidateTemplateQueries(queryClient, {
+        templateId: savedId,
+        deleted: false,
+      }),
   });
 
   return {

@@ -5,10 +5,17 @@ import {
   getExercisePersonalRecords,
 } from "@/features/personal-records/repositories/personalRecordsRepository";
 
-export function usePersonalRecords() {
+/**
+ * Every exercise's records. `enabled: false` keeps it from running until the
+ * list is actually on screen (Progress opens on History).
+ */
+export function usePersonalRecords({
+  enabled = true,
+}: { enabled?: boolean } = {}) {
   const query = useQuery({
     queryKey: ["personal-records"],
     queryFn: getAllPersonalRecords,
+    enabled,
   });
 
   return {

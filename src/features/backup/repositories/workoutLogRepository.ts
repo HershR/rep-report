@@ -70,5 +70,5 @@ export async function getWorkoutLogEntries(): Promise<WorkoutLogEntry[]> {
       asc(workoutSets.id),
     );
 
-  return rows.map((row) => ({ ...row, isCompleted: row.isCompleted === 1 }));
+  return rows.map((row) => ({ ...row, isCompleted: row.isCompleted }));
 }

@@ -183,7 +183,7 @@ export default function SettingsScreen() {
         trailing={
           <Switch
             value={restTimerEnabled}
-            onValueChange={(on) => void updateAppSettings({ restTimerEnabled: on ? 1 : 0 })}
+            onValueChange={(on) => void updateAppSettings({ restTimerEnabled: on })}
             trackColor={{ false: THEME.border, true: THEME.primary }}
             // Left unset, Android paints the thumb Material blue, which
             // belongs to no palette in this app.

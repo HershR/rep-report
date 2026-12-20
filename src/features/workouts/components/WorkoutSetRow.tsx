@@ -64,7 +64,7 @@ export function WorkoutSetRow({
   onToggleCompleted,
   onDelete,
 }: WorkoutSetRowProps) {
-  const isCompleted = workoutSet.isCompleted === 1;
+  const isCompleted = workoutSet.isCompleted;
   const fieldBoxClass = isCompleted
     ? "border-border bg-primary/10"
     : isCurrent

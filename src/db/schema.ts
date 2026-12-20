@@ -1,5 +1,5 @@
-import { relations, sql } from "drizzle-orm";
-import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const EXERCISE_SOURCES = ["wger", "custom"] as const;
 export type ExerciseSource = (typeof EXERCISE_SOURCES)[number];
@@ -27,8 +27,40 @@ export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
 export const HEIGHT_UNITS = ["in", "cm"] as const;
 export type HeightUnit = (typeof HEIGHT_UNITS)[number];
 
-export const THEME_MODES = ["system", "light", "dark"] as const;
-export type ThemeMode = (typeof THEME_MODES)[number];
+export const MEASUREMENT_TYPES = [
+  "weight",
+  "height",
+  "chest",
+  "waist",
+  "hips",
+  "shoulders",
+  "left_arm",
+  "right_arm",
+  "left_thigh",
+  "right_thigh",
+] as const;
+export type MeasurementType = (typeof MEASUREMENT_TYPES)[number];
+
+/** The fixed primary key of the single-row tables (`profile`, `app_settings`). */
+export const SINGLETON_ID = "singleton";
+
+/*
+ * CHECK constraints are written as raw SQL on bare column names: drizzle-kit
+ * renders column references table-qualified, which a table rebuild (CREATE
+ * TABLE `__new_x`) can't resolve. Values are this file's own constants, never
+ * user input.
+ */
+function oneOf(column: string, values: readonly string[]) {
+  return sql.raw(`"${column}" IN (${values.map((value) => `'${value}'`).join(", ")})`);
+}
+
+function isBoolean(column: string) {
+  return sql.raw(`"${column}" IN (0, 1)`);
+}
+
+function isSingleton() {
+  return sql.raw(`"id" = '${SINGLETON_ID}'`);
+}
 
 const timestampColumns = {
   createdAt: text("created_at").notNull(),
@@ -43,18 +75,28 @@ export const exercises = sqliteTable(
     name: text("name").notNull(),
     description: text("description"),
     category: text("category"),
-    equipment: text("equipment"),
-    primaryMuscles: text("primary_muscles"),
-    secondaryMuscles: text("secondary_muscles"),
+    // JSON arrays of names; NULL when empty.
+    equipment: text("equipment", { mode: "json" }).$type<string[]>(),
+    primaryMuscles: text("primary_muscles", { mode: "json" }).$type<string[]>(),
+    secondaryMuscles: text("secondary_muscles", { mode: "json" }).$type<string[]>(),
     imageUrl: text("image_url"),
-    isFavorite: integer("is_favorite").notNull().default(0),
+    isFavorite: integer("is_favorite", { mode: "boolean" }).notNull().default(false),
     source: text("source", { enum: EXERCISE_SOURCES }).notNull().default("wger"),
     trackingType: text("tracking_type", { enum: TRACKING_TYPES }).notNull().default("weight_reps"),
     ...timestampColumns,
   },
   (table) => [
     uniqueIndex("exercises_wger_exercise_id_uidx").on(table.wgerExerciseId),
-    index("exercises_name_idx").on(table.name),
+    // Names sort case-insensitively ("push day" before "Upper").
+    index("exercises_name_idx").on(sql.raw(`"name" COLLATE NOCASE`)),
+    check("exercises_source_check", oneOf("source", EXERCISE_SOURCES)),
+    check("exercises_tracking_type_check", oneOf("tracking_type", TRACKING_TYPES)),
+    check("exercises_is_favorite_check", isBoolean("is_favorite")),
+    // A WGER exercise always carries its WGER id; a custom one never does.
+    check(
+      "exercises_source_wger_id_check",
+      sql.raw(`("source" = 'custom') = ("wger_exercise_id" IS NULL)`),
+    ),
   ],
 );
 
@@ -79,7 +121,10 @@ export const workoutTemplateExercises = sqliteTable(
     notes: text("notes"),
     ...timestampColumns,
   },
-  (table) => [index("wte_template_id_idx").on(table.templateId)],
+  (table) => [
+    index("wte_template_id_idx").on(table.templateId),
+    index("wte_exercise_id_idx").on(table.exerciseId),
+  ],
 );
 
 export const workoutTemplateSets = sqliteTable(
@@ -97,7 +142,10 @@ export const workoutTemplateSets = sqliteTable(
     setType: text("set_type", { enum: SET_TYPES }).notNull().default("normal"),
     ...timestampColumns,
   },
-  (table) => [index("wts_template_exercise_id_idx").on(table.templateExerciseId)],
+  (table) => [
+    index("wts_template_exercise_id_idx").on(table.templateExerciseId),
+    check("workout_template_sets_set_type_check", oneOf("set_type", SET_TYPES)),
+  ],
 );
 
 export const workoutSessions = sqliteTable(
@@ -122,6 +170,7 @@ export const workoutSessions = sqliteTable(
     uniqueIndex("workout_sessions_one_active_uidx")
       .on(table.status)
       .where(sql`${table.status} = 'active'`),
+    check("workout_sessions_status_check", oneOf("status", WORKOUT_SESSION_STATUSES)),
   ],
 );
 
@@ -139,7 +188,10 @@ export const workoutSessionExercises = sqliteTable(
     notes: text("notes"),
     ...timestampColumns,
   },
-  (table) => [index("wse_workout_session_id_idx").on(table.workoutSessionId)],
+  (table) => [
+    index("wse_workout_session_id_idx").on(table.workoutSessionId),
+    index("wse_exercise_id_idx").on(table.exerciseId),
+  ],
 );
 
 export const workoutSets = sqliteTable(
@@ -154,103 +206,67 @@ export const workoutSets = sqliteTable(
     weight: real("weight"),
     durationSeconds: integer("duration_seconds"),
     distance: real("distance"),
-    isCompleted: integer("is_completed").notNull().default(0),
+    isCompleted: integer("is_completed", { mode: "boolean" }).notNull().default(false),
     setType: text("set_type", { enum: SET_TYPES }).notNull().default("normal"),
     ...timestampColumns,
   },
-  (table) => [index("workout_sets_wse_id_idx").on(table.workoutSessionExerciseId)],
+  (table) => [
+    index("workout_sets_wse_id_idx").on(table.workoutSessionExerciseId),
+    check("workout_sets_set_type_check", oneOf("set_type", SET_TYPES)),
+    check("workout_sets_is_completed_check", isBoolean("is_completed")),
+  ],
 );
 
-export const profile = sqliteTable("profile", {
-  id: text("id").primaryKey().notNull(),
-  displayName: text("display_name").notNull(),
-  dateOfBirth: text("date_of_birth"),
-  ...timestampColumns,
-});
+/** A single row, id `SINGLETON_ID`. */
+export const profile = sqliteTable(
+  "profile",
+  {
+    id: text("id").primaryKey().notNull().default(SINGLETON_ID),
+    displayName: text("display_name").notNull(),
+    dateOfBirth: text("date_of_birth"),
+    ...timestampColumns,
+  },
+  () => [check("profile_singleton_check", isSingleton())],
+);
 
 export const measurements = sqliteTable(
   "measurements",
   {
     id: text("id").primaryKey().notNull(),
-    measurementType: text("measurement_type").notNull(),
+    measurementType: text("measurement_type", { enum: MEASUREMENT_TYPES }).notNull(),
+    // Canonical: kg for weight, cm for every other type.
     value: real("value").notNull(),
-    unit: text("unit").notNull(),
     measuredAt: text("measured_at").notNull(),
     notes: text("notes"),
     ...timestampColumns,
   },
   (table) => [
-    index("measurements_measured_at_idx").on(table.measuredAt),
-    index("measurements_measurement_type_idx").on(table.measurementType),
+    // Every read is one type in date order.
+    index("measurements_type_measured_at_idx").on(table.measurementType, table.measuredAt),
+    check("measurements_type_check", oneOf("measurement_type", MEASUREMENT_TYPES)),
   ],
 );
 
-export const appSettings = sqliteTable("app_settings", {
-  id: text("id").primaryKey().notNull(),
-  weightUnit: text("weight_unit", { enum: WEIGHT_UNITS }).notNull().default("lb"),
-  distanceUnit: text("distance_unit", { enum: DISTANCE_UNITS }).notNull().default("mi"),
-  heightUnit: text("height_unit", { enum: HEIGHT_UNITS }).notNull().default("in"),
-  themeMode: text("theme_mode", { enum: THEME_MODES }).notNull().default("system"),
-  restTimerEnabled: integer("rest_timer_enabled").notNull().default(1),
-  restTimerDefaultSeconds: integer("rest_timer_default_seconds").notNull().default(90),
-  ...timestampColumns,
-});
-
-export const workoutTemplatesRelations = relations(workoutTemplates, ({ many }) => ({
-  templateExercises: many(workoutTemplateExercises),
-  workoutSessions: many(workoutSessions),
-}));
-
-export const workoutTemplateExercisesRelations = relations(workoutTemplateExercises, ({ one, many }) => ({
-  template: one(workoutTemplates, {
-    fields: [workoutTemplateExercises.templateId],
-    references: [workoutTemplates.id],
-  }),
-  exercise: one(exercises, {
-    fields: [workoutTemplateExercises.exerciseId],
-    references: [exercises.id],
-  }),
-  sets: many(workoutTemplateSets),
-}));
-
-export const workoutTemplateSetsRelations = relations(workoutTemplateSets, ({ one }) => ({
-  templateExercise: one(workoutTemplateExercises, {
-    fields: [workoutTemplateSets.templateExerciseId],
-    references: [workoutTemplateExercises.id],
-  }),
-}));
-
-export const workoutSessionsRelations = relations(workoutSessions, ({ one, many }) => ({
-  template: one(workoutTemplates, {
-    fields: [workoutSessions.templateId],
-    references: [workoutTemplates.id],
-  }),
-  exercises: many(workoutSessionExercises),
-}));
-
-export const workoutSessionExercisesRelations = relations(workoutSessionExercises, ({ one, many }) => ({
-  workoutSession: one(workoutSessions, {
-    fields: [workoutSessionExercises.workoutSessionId],
-    references: [workoutSessions.id],
-  }),
-  exercise: one(exercises, {
-    fields: [workoutSessionExercises.exerciseId],
-    references: [exercises.id],
-  }),
-  sets: many(workoutSets),
-}));
-
-export const workoutSetsRelations = relations(workoutSets, ({ one }) => ({
-  workoutSessionExercise: one(workoutSessionExercises, {
-    fields: [workoutSets.workoutSessionExerciseId],
-    references: [workoutSessionExercises.id],
-  }),
-}));
-
-export const exercisesRelations = relations(exercises, ({ many }) => ({
-  templateExercises: many(workoutTemplateExercises),
-  workoutSessionExercises: many(workoutSessionExercises),
-}));
+/** A single row, id `SINGLETON_ID`. */
+export const appSettings = sqliteTable(
+  "app_settings",
+  {
+    id: text("id").primaryKey().notNull().default(SINGLETON_ID),
+    weightUnit: text("weight_unit", { enum: WEIGHT_UNITS }).notNull().default("lb"),
+    distanceUnit: text("distance_unit", { enum: DISTANCE_UNITS }).notNull().default("mi"),
+    heightUnit: text("height_unit", { enum: HEIGHT_UNITS }).notNull().default("in"),
+    restTimerEnabled: integer("rest_timer_enabled", { mode: "boolean" }).notNull().default(true),
+    restTimerDefaultSeconds: integer("rest_timer_default_seconds").notNull().default(90),
+    ...timestampColumns,
+  },
+  () => [
+    check("app_settings_singleton_check", isSingleton()),
+    check("app_settings_weight_unit_check", oneOf("weight_unit", WEIGHT_UNITS)),
+    check("app_settings_distance_unit_check", oneOf("distance_unit", DISTANCE_UNITS)),
+    check("app_settings_height_unit_check", oneOf("height_unit", HEIGHT_UNITS)),
+    check("app_settings_rest_timer_enabled_check", isBoolean("rest_timer_enabled")),
+  ],
+);
 
 export type Exercise = typeof exercises.$inferSelect;
 export type InsertExercise = typeof exercises.$inferInsert;

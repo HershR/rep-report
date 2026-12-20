@@ -16,7 +16,7 @@ import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExer
 import { TemplateEditor } from "@/features/templates/components/TemplateEditor";
 import { useUnsavedChangesGuard } from "@/features/templates/hooks/useUnsavedChangesGuard";
 import { useWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplate";
-import { useWorkoutTemplates } from "@/features/templates/hooks/useWorkoutTemplates";
+import { useDeleteWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplates";
 import {
   templateDraftFromEditor,
   type TemplateEditorValue,
@@ -29,7 +29,7 @@ export default function TemplateDetailScreen() {
   const { favorites } = useFavoriteExercises();
   const { template, isLoading, error, refetch, saveWorkoutTemplate, isSaving } =
     useWorkoutTemplate(templateId);
-  const { deleteWorkoutTemplate, isDeleting } = useWorkoutTemplates();
+  const { deleteWorkoutTemplate, isDeleting } = useDeleteWorkoutTemplate();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const guard = useUnsavedChangesGuard(isDirty);

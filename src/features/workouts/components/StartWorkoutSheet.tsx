@@ -5,7 +5,7 @@ import { LoadingState } from "@/components/common";
 import { Icon } from "@/components/ui/icon";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Text } from "@/components/ui/text";
-import { useWorkoutTemplates } from "@/features/templates/hooks/useWorkoutTemplates";
+import { useTemplateSummaries } from "@/features/templates/hooks/useWorkoutTemplates";
 import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate";
 import {
   useStartWorkout,
@@ -19,7 +19,7 @@ type StartWorkoutSheetProps = {
 
 /** Pick how to start a workout: empty, or from one of the user's templates. */
 export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) {
-  const { templates, isLoading } = useWorkoutTemplates();
+  const { templates, isLoading } = useTemplateSummaries();
   const startWorkout = useStartWorkout();
 
   const start = (choice: StartWorkoutChoice) => {

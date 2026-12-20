@@ -1,17 +1,19 @@
-export const SUPPORTED_MEASUREMENT_TYPES = [
-  "weight",
-  "height",
-  "chest",
-  "waist",
-  "hips",
-  "shoulders",
-  "left_arm",
-  "right_arm",
-  "left_thigh",
-  "right_thigh",
-] as const;
-export type SupportedMeasurementType =
-  (typeof SUPPORTED_MEASUREMENT_TYPES)[number];
+import { MEASUREMENT_TYPES, type MeasurementType } from "@/db/schema";
+
+/** Defined with the table, which checks it. */
+export const SUPPORTED_MEASUREMENT_TYPES = MEASUREMENT_TYPES;
+export type SupportedMeasurementType = MeasurementType;
+
+/** One entry. `value` is canonical: kg for weight, cm for every other type. */
+export type Measurement = {
+  id: string;
+  measurementType: SupportedMeasurementType;
+  value: number;
+  measuredAt: string;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
 
 export function isSupportedMeasurementType(
   value: string,

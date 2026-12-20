@@ -1,29 +1,20 @@
-import { eq } from "drizzle-orm";
+import { db, type Database } from "@/db/client";
+import { appSettings } from "@/db/schema";
+import { nowUtc } from "@/db/utils";
 
-import { db } from "@/db/client";
-import { appSettings, type AppSettings } from "@/db/schema";
-import { createUuid, nowUtc } from "@/db/utils";
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export async function seedDefaultAppSettings(): Promise<AppSettings> {
-  const [existing] = await db.select().from(appSettings).limit(1);
-  if (existing) return existing;
-
-  const id = createUuid();
+/**
+ * Adds the default settings row when there is none. Every column but the
+ * timestamps takes its schema default (the id included: the table holds one
+ * row). Synchronous, so it can run inside a transaction or on another
+ * connection, such as a backup being validated.
+ */
+export function insertDefaultAppSettings(target: Database | Transaction = db): void {
   const timestamp = nowUtc();
-
-  await db.insert(appSettings).values({
-    id,
-    weightUnit: "lb",
-    distanceUnit: "mi",
-    heightUnit: "in",
-    themeMode: "system",
-    restTimerEnabled: 1,
-    restTimerDefaultSeconds: 90,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  });
-
-  const [created] = await db.select().from(appSettings).where(eq(appSettings.id, id)).limit(1);
-  if (!created) throw new Error("Failed seed app settings");
-  return created;
+  target
+    .insert(appSettings)
+    .values({ createdAt: timestamp, updatedAt: timestamp })
+    .onConflictDoNothing()
+    .run();
 }

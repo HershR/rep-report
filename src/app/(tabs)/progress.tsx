@@ -91,7 +91,7 @@ export default function ProgressScreen() {
     isLoading: recordsLoading,
     error: recordsError,
     refetch: refetchRecords,
-  } = usePersonalRecords();
+  } = usePersonalRecords({ enabled: tab === "records" });
 
   const markedDates = useMemo<MarkedDates>(() => {
     const marks: MarkedDates = {};

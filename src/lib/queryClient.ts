@@ -6,8 +6,6 @@ import {
 import { AppState, type AppStateStatus } from "react-native";
 import { toast } from "sonner-native";
 
-import { WgerUnavailableError } from "@/services/wger/client";
-
 declare module "@tanstack/react-query" {
   interface Register {
     mutationMeta: {
@@ -42,11 +40,16 @@ export function createQueryClient(): QueryClient {
     mutationCache: createMutationCache(),
     defaultOptions: {
       queries: {
-        // When WGER is unreachable a retry fails the same way, only later -
-        // offline used to mean ~7s of spinner before any message.
-        // Everything else keeps the default backoff.
-        retry: (failureCount, error) =>
-          !(error instanceof WgerUnavailableError) && failureCount < 3,
+        // Queries read the local database, which only changes through this
+        // app's own writes - and every write invalidates or patches what it
+        // touched. So an answer never goes stale by itself, and refetching on
+        // every mount or focus only re-ran SQL on the JS thread (expo-sqlite
+        // is synchronous). Answers that follow the clock instead carry the day
+        // or week in their key (`useToday`).
+        staleTime: Infinity,
+        // A failed local read fails the same way again. WGER queries opt back
+        // in with `shouldRetryWgerRequest`.
+        retry: false,
       },
     },
   });
@@ -58,8 +61,8 @@ function onAppStateChange(status: AppStateStatus): void {
 
 /**
  * React Native has no window focus events, so TanStack Query never refetches
- * stale queries on return to the app. Coming back the next morning then showed
- * yesterday's "today" until something else invalidated it. Returns the
+ * stale queries on return to the app. Local reads never go stale (see
+ * `createQueryClient`), but WGER answers do after a day. Returns the
  * unsubscribe function.
  */
 export function syncQueryFocusWithAppState(): () => void {

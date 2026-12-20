@@ -47,7 +47,7 @@ function exercise(id: string, setIds: string[]): WorkoutDetailFormExercise {
       weight: 100,
       durationSeconds: null,
       distance: null,
-      isCompleted: 1,
+      isCompleted: true,
       setType: "normal" as const,
       createdAt: T,
       updatedAt: T,
@@ -76,7 +76,7 @@ describe("draft edits", () => {
     expect(added).toMatchObject({
       reps: null,
       weight: null,
-      isCompleted: 0,
+      isCompleted: false,
       setType: "normal",
     });
 
@@ -84,7 +84,7 @@ describe("draft edits", () => {
     expect(edited[0].sets[1]).toMatchObject({
       reps: 8,
       weight: 60,
-      isCompleted: 0,
+      isCompleted: false,
     });
   });
 
@@ -100,7 +100,7 @@ describe("draft edits", () => {
     expect(next[0].sets[0]).toMatchObject({
       reps: 5,
       weight: null,
-      isCompleted: 0,
+      isCompleted: false,
     });
   });
 

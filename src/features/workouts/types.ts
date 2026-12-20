@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { SetType, WorkoutSession, WorkoutSessionExercise, WorkoutSet } from "@/db/schema";
+import type { SetType, WorkoutSessionStatus } from "@/db/schema";
 import type { Exercise } from "@/features/exercises/types";
 
 export type WorkoutSetInput = {
@@ -42,14 +42,49 @@ export type WorkoutEditorActions = {
   deleteSet: (setId: string) => void;
 };
 
-export type WorkoutSessionSet = WorkoutSet;
+/*
+ * Domain types, declared here rather than taken from the table definitions:
+ * the repository maps rows onto them, so a schema change can't leak into the
+ * UI unnoticed. Quantities are canonical (kg, km, seconds).
+ */
 
-export type WorkoutSessionExerciseWithDetails = WorkoutSessionExercise & {
+export type WorkoutSessionSet = {
+  id: string;
+  workoutSessionExerciseId: string;
+  orderIndex: number;
+  reps: number | null;
+  weight: number | null;
+  durationSeconds: number | null;
+  distance: number | null;
+  isCompleted: boolean;
+  setType: SetType;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type WorkoutSessionExerciseWithDetails = {
+  id: string;
+  workoutSessionId: string;
+  exerciseId: string;
+  orderIndex: number;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
   exercise: Exercise;
   sets: WorkoutSessionSet[];
 };
 
-export type WorkoutSessionDetails = WorkoutSession & {
+export type WorkoutSessionDetails = {
+  id: string;
+  templateId: string | null;
+  name: string;
+  startedAt: string;
+  completedAt: string | null;
+  durationSeconds: number | null;
+  notes: string | null;
+  status: WorkoutSessionStatus;
+  createdAt: string;
+  updatedAt: string;
   exercises: WorkoutSessionExerciseWithDetails[];
 };
 
