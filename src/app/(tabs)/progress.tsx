@@ -1,11 +1,12 @@
 import { useRouter } from "expo-router";
 import { format } from "date-fns";
-import { ChevronRight } from "lucide-react-native";
+import { ChevronRight, Play, Plus } from "lucide-react-native";
 import { type ComponentProps, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { Calendar } from "react-native-calendars";
 
 import { CustomScreen, EmptyState, ErrorState, ListRow, LoadingState } from "@/components/common";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
@@ -14,6 +15,8 @@ import { WeeklyVolumeChart } from "@/features/charts/components/WeeklyVolumeChar
 import { usePersonalRecords } from "@/features/personal-records/hooks/usePersonalRecords";
 import type { ExercisePersonalRecordsSummary } from "@/features/personal-records/types";
 import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { StartWorkoutSheet } from "@/features/workouts/components/StartWorkoutSheet";
+import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
 import { useWorkoutActivity } from "@/features/workouts/hooks/useWorkoutActivity";
 import { useWorkoutHistory } from "@/features/workouts/hooks/useWorkoutHistory";
 import { THEME } from "@/lib/theme";
@@ -73,6 +76,11 @@ export default function ProgressScreen() {
   const router = useRouter();
   const colors = THEME;
   const [tab, setTab] = useState<ProgressTab>("history");
+  const [startSheetOpen, setStartSheetOpen] = useState(false);
+  const { activeWorkout } = useActiveWorkout();
+  // Only one workout can run; offering templates then would silently reopen
+  // the running one instead, so go straight to it.
+  const inProgress = activeWorkout?.status === "active" ? activeWorkout : null;
 
   const { selectedDate, selectedDateKey, setSelectedDate, workouts, isLoading } =
     useWorkoutHistory();
@@ -120,9 +128,29 @@ export default function ProgressScreen() {
 
   return (
     <CustomScreen scroll>
-      <Text variant="screenTitle" className="h-9">
-        Progress
-      </Text>
+      <View className="h-11 flex-row items-center justify-between">
+        <Text variant="screenTitle">Progress</Text>
+        {inProgress ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onPress={() =>
+              router.navigate({
+                pathname: "/workout/active",
+                params: { sessionId: inProgress.id },
+              })
+            }
+          >
+            <Icon as={Play} className="text-foreground size-4" />
+            <Text>Resume</Text>
+          </Button>
+        ) : (
+          <Button size="sm" onPress={() => setStartSheetOpen(true)}>
+            <Icon as={Plus} className="text-primary-foreground size-4" />
+            <Text>Start workout</Text>
+          </Button>
+        )}
+      </View>
 
       <View className="mt-4 gap-4">
         <Tabs value={tab} onValueChange={(value) => setTab(value as ProgressTab)}>
@@ -247,6 +275,8 @@ export default function ProgressScreen() {
           </View>
         ) : null}
       </View>
+
+      <StartWorkoutSheet visible={startSheetOpen} onClose={() => setStartSheetOpen(false)} />
     </CustomScreen>
   );
 }

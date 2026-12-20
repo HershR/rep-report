@@ -1,6 +1,6 @@
 import { useRouter, type Href } from "expo-router";
-import { Calculator, ChevronRight, Plus, Settings } from "lucide-react-native";
-import { View } from "react-native";
+import { Calculator, ChevronRight, Play, Plus, Settings } from "lucide-react-native";
+import { Pressable, View } from "react-native";
 
 import { CustomScreen } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useWorkoutTemplates } from "@/features/templates/hooks/useWorkoutTemplates";
 import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate";
 import { WeeklyProgressCard } from "@/features/workouts/components/WeeklyProgressCard";
+import { useStartWorkout } from "@/features/workouts/hooks/useStartWorkout";
 
 const WEEKDAY_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "long",
@@ -23,6 +24,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { templates, isLoading: templatesLoading } = useWorkoutTemplates();
   const { profile } = useProfile();
+  const startWorkout = useStartWorkout();
 
   const today = new Date()
     .toLocaleDateString(undefined, WEEKDAY_FORMAT)
@@ -93,32 +95,55 @@ export default function HomeScreen() {
           <FadeInView>
             <View className="mt-2.5 gap-2">
               {templates.slice(0, 3).map((template, index) => (
-                <Button
+                // Two sibling targets rather than a button nested in a button:
+                // a screen reader treats a pressable row as one element, which
+                // would make the inner Start unreachable.
+                <View
                   key={template.id}
-                  variant="outline"
-                  className="border-border bg-card h-[58px] flex-row justify-start gap-3 px-3.5"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/workout/active",
-                      params: { templateId: template.id, name: template.name },
-                    })
-                  }
+                  className="border-border bg-card h-[58px] flex-row items-center rounded-md border pr-2"
                 >
-                  <View className="bg-surface-raised size-9 items-center justify-center rounded-md">
-                    <Text variant="meta" className="text-text-2">
-                      {String.fromCharCode(65 + index)}
-                    </Text>
-                  </View>
-                  <View className="flex-1 gap-1">
-                    <Text variant="itemTitle" numberOfLines={1}>
-                      {template.name}
-                    </Text>
-                    <Text variant="microLabel">
-                      {summarizeTemplate(template)}
-                    </Text>
-                  </View>
-                  <Icon as={ChevronRight} className="text-text-4 size-4" />
-                </Button>
+                  <Pressable
+                    role="button"
+                    accessibilityLabel={`Open ${template.name} template`}
+                    className="flex-1 flex-row items-center gap-3 self-stretch pl-3.5 active:opacity-80"
+                    onPress={() =>
+                      router.push({
+                        pathname: "/workout/template/[templateId]",
+                        params: { templateId: template.id },
+                      })
+                    }
+                  >
+                    <View className="bg-surface-raised size-9 items-center justify-center rounded-md">
+                      <Text variant="meta" className="text-text-2">
+                        {String.fromCharCode(65 + index)}
+                      </Text>
+                    </View>
+                    <View className="flex-1 gap-1">
+                      <Text variant="itemTitle" numberOfLines={1}>
+                        {template.name}
+                      </Text>
+                      <Text variant="microLabel">
+                        {summarizeTemplate(template)}
+                      </Text>
+                    </View>
+                  </Pressable>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="ml-2"
+                    accessibilityLabel={`Start ${template.name}`}
+                    onPress={() =>
+                      startWorkout({
+                        kind: "template",
+                        templateId: template.id,
+                        name: template.name,
+                      })
+                    }
+                  >
+                    <Icon as={Play} className="text-primary size-4" />
+                    <Text>Start</Text>
+                  </Button>
+                </View>
               ))}
             </View>
           </FadeInView>
