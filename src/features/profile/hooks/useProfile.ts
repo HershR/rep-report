@@ -13,7 +13,10 @@ export function useProfile() {
   const saveProfileMutation = useMutation({
     mutationFn: (input: { displayName: string; dateOfBirth?: string | null }) =>
       upsertProfile(input),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // Written straight into the cache: the root navigator's guards read this
+      // query, so onboarding hands over to the tabs the moment the save lands.
+      queryClient.setQueryData(["profile"], saved);
       void queryClient.invalidateQueries({ queryKey: ["profile"] });
     },
   });

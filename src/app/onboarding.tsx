@@ -4,7 +4,6 @@ import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
 import { format } from "date-fns";
-import { useRouter, type Href } from "expo-router";
 import { toast } from "sonner-native";
 
 import { CustomScreen } from "@/components/common";
@@ -12,11 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/text";
+import { restoreErrorDescription } from "@/features/backup/errors";
 import { useDataManagement } from "@/features/backup/hooks/useDataManagement";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 
 export default function OnboardingScreen() {
-  const router = useRouter();
   const { saveProfile, isSaving } = useProfile();
   const { restoreData, isBusy: isRestoring } = useDataManagement();
   const [displayName, setDisplayName] = useState("");
@@ -45,7 +44,8 @@ export default function OnboardingScreen() {
       displayName: displayName.trim(),
       dateOfBirth: dateOfBirth ? dateOfBirth.toISOString() : null,
     });
-    router.replace("/(tabs)/home");
+    // No navigation: the saved profile flips the root guard, which removes
+    // this screen and lands on Home.
   };
 
   // A fresh install lands here, so this is where someone coming back from a
@@ -54,15 +54,10 @@ export default function OnboardingScreen() {
     try {
       const outcome = await restoreData();
       if (outcome === "cancelled") return;
+      // The restored profile flips the root guard to the main app.
       toast.success("Backup restored");
-      router.replace("/" as Href);
     } catch (error) {
-      toast.error("Restore failed", {
-        description:
-          error instanceof Error && error.name === "BackupFormatError"
-            ? error.message
-            : "Nothing on this device was changed.",
-      });
+      toast.error("Restore failed", { description: restoreErrorDescription(error) });
     }
   };
 

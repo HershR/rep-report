@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import {
   FileSpreadsheet,
   FolderDown,
@@ -22,8 +22,8 @@ import {
   useDataManagement,
   type ExportDestination,
 } from "@/features/backup/hooks/useDataManagement";
+import { restoreErrorDescription } from "@/features/backup/errors";
 import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
-import { skipRest } from "@/features/workouts/restTimer/restTimerStore";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -133,30 +133,23 @@ export default function SettingsScreen() {
     try {
       const outcome = await restoreData();
       if (outcome === "cancelled") return;
-      // The workout a running rest belonged to was just replaced.
-      skipRest();
       toast.success("Backup restored");
-      // Re-run the launch routing: the restored data decides between
-      // onboarding and home.
-      router.replace("/" as Href);
+      // Everything on screen came from the old data, so start again from Home.
+      // A backup without a profile flips the root guard to onboarding instead.
+      router.dismissTo("/(tabs)/home");
     } catch (error) {
-      // A bad file is rejected before anything is touched, and a row the
-      // database refuses rolls the whole restore back.
-      toast.error("Restore failed", {
-        description:
-          error instanceof Error && error.name === "BackupFormatError"
-            ? error.message
-            : "Nothing on this device was changed.",
-      });
+      // A bad file is rejected before anything is touched, and a failure
+      // part-way through puts the previous data back.
+      toast.error("Restore failed", { description: restoreErrorDescription(error) });
     }
   };
 
   const onDeleteAll = async () => {
     try {
       await deleteAllData();
-      skipRest();
+      // No navigation: the profile is gone, so the root guard swaps the whole
+      // stack for onboarding once the profile query refetches.
       toast("All data deleted");
-      router.replace("/onboarding" as Href);
     } catch (error) {
       toast.error("Delete failed", { description: errorMessage(error, "Please try again.") });
     }

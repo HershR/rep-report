@@ -107,7 +107,7 @@ export function textToMetricLength(
 
 /**
  * Display text is rounded to two decimals, so parsing it back is lossy: 60 kg
- * shown in lb reads "132.28", which parses to 60.0004 kg. If committed text is
+ * shown in lb reads "132.28", which parses to 60.0012 kg. If committed text is
  * numerically what one of `known` displays as - the field was left untouched,
  * or a value was copied from another set - that canonical value is returned
  * unchanged, so viewing data in another unit never rewrites it. Only genuinely
