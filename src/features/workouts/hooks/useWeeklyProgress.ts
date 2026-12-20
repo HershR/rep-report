@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { getCurrentWeekProgress } from "@/features/workouts/repositories/workoutRepository";
 
 /** Weekly goals (Monday-start week). */
-export const WEEKLY_SESSION_GOAL = 6;
-export const WEEKLY_ACTIVITY_HOURS_GOAL = 7;
+export const WEEKLY_SESSION_GOAL = 3;
+export const WEEKLY_ACTIVITY_HOURS_GOAL = 3;
 
 export function useWeeklyProgress() {
   // Keyed under the "workout-activity" namespace so the existing
