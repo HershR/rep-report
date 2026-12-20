@@ -1,6 +1,15 @@
 import Constants from "expo-constants";
 import { useRouter, type Href } from "expo-router";
-import { FolderDown, Ruler, Share2, Timer, TimerReset, Trash2, Upload } from "lucide-react-native";
+import {
+  FileSpreadsheet,
+  FolderDown,
+  Ruler,
+  Share2,
+  Timer,
+  TimerReset,
+  Trash2,
+  Upload,
+} from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, Switch, View } from "react-native";
 import { toast } from "sonner-native";
@@ -84,7 +93,8 @@ export default function SettingsScreen() {
     restTimerDefaultSeconds,
     updateAppSettings,
   } = useAppSettings();
-  const { exportData, restoreData, deleteAllData, isBusy } = useDataManagement();
+  const { exportData, exportWorkoutsCsv, restoreData, deleteAllData, isBusy } =
+    useDataManagement();
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
@@ -101,6 +111,17 @@ export default function SettingsScreen() {
       const outcome = await exportData(destination);
       if (outcome.status === "saved") {
         toast.success("Backup saved", { description: outcome.fileName });
+      }
+    } catch (error) {
+      toast.error("Export failed", { description: errorMessage(error, "Please try again.") });
+    }
+  };
+
+  const onExportCsv = async () => {
+    try {
+      const outcome = await exportWorkoutsCsv();
+      if (outcome.status === "empty") {
+        toast("No finished workouts to export yet");
       }
     } catch (error) {
       toast.error("Export failed", { description: errorMessage(error, "Please try again.") });
@@ -204,6 +225,12 @@ export default function SettingsScreen() {
         label="Share backup"
         disabled={isBusy}
         onPress={() => void onExport("share")}
+      />
+      <ListRow
+        icon={FileSpreadsheet}
+        label="Export workouts as CSV"
+        disabled={isBusy}
+        onPress={() => void onExportCsv()}
       />
       <ListRow
         icon={Upload}
