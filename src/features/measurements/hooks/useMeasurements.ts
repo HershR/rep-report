@@ -2,13 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   createMeasurement,
+  deleteMeasurement,
   getLatestMeasurementByType,
   listMeasurements,
-  type SupportedMeasurementType,
+  updateMeasurement,
 } from "@/features/measurements/repositories/measurementRepository";
+import type { SupportedMeasurementType } from "@/features/measurements/types";
 
 function keyForType(type: SupportedMeasurementType) {
   return ["measurements", type] as const;
+}
+
+function latestKeyForType(type: SupportedMeasurementType) {
+  return ["latest-measurement", type] as const;
 }
 
 export function useMeasurements(type: SupportedMeasurementType) {
@@ -20,23 +26,48 @@ export function useMeasurements(type: SupportedMeasurementType) {
   });
 
   const latestQuery = useQuery({
-    queryKey: ["latest-measurement", type],
+    queryKey: latestKeyForType(type),
     queryFn: () => getLatestMeasurementByType(type),
   });
 
+  // Returned from onSuccess, so `mutateAsync` resolves only once the history,
+  // chart and "latest" readouts show the change.
+  const refreshType = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: keyForType(type) }),
+      queryClient.invalidateQueries({ queryKey: latestKeyForType(type) }),
+    ]);
+
   const addMeasurementMutation = useMutation({
     /** `value` is canonical: kg for weight, cm for every other type. */
-    mutationFn: (input: { value: number; measuredAt?: string; notes?: string | null }) =>
+    mutationFn: (input: {
+      value: number;
+      measuredAt?: string;
+      notes?: string | null;
+    }) =>
       createMeasurement({
         measurementType: type,
         value: input.value,
         measuredAt: input.measuredAt,
         notes: input.notes ?? null,
       }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keyForType(type) });
-      void queryClient.invalidateQueries({ queryKey: ["latest-measurement", type] });
-    },
+    onSuccess: refreshType,
+    // The entry form says so inline and keeps what was typed.
+    meta: { handlesErrors: true },
+  });
+
+  const updateMeasurementMutation = useMutation({
+    /** `value` is canonical: kg for weight, cm for every other type. */
+    mutationFn: (input: { id: string; value: number }) =>
+      updateMeasurement(input.id, { value: input.value }),
+    onSuccess: refreshType,
+    // The edit sheet says so inline and stays open.
+    meta: { handlesErrors: true },
+  });
+
+  const deleteMeasurementMutation = useMutation({
+    mutationFn: (id: string) => deleteMeasurement(id),
+    onSuccess: refreshType,
   });
 
   return {
@@ -50,5 +81,10 @@ export function useMeasurements(type: SupportedMeasurementType) {
     },
     addMeasurement: addMeasurementMutation.mutateAsync,
     isAdding: addMeasurementMutation.isPending,
+    updateMeasurement: updateMeasurementMutation.mutateAsync,
+    isUpdating: updateMeasurementMutation.isPending,
+    // Fire-and-forget: a failure surfaces through the global mutation toast.
+    deleteMeasurement: deleteMeasurementMutation.mutate,
+    isDeleting: deleteMeasurementMutation.isPending,
   };
 }

@@ -4,6 +4,22 @@ const KM_PER_MILE = 1.609344;
 const KG_PER_LB = 0.45359237;
 const CM_PER_INCH = 2.54;
 
+/** Digits with at most one decimal point: "12", "12.5", ".5", "12.". */
+const DECIMAL_PATTERN = /^(?:\d+\.?\d*|\.\d+)$/;
+
+/**
+ * Parses what someone typed into a number field. Accepts a comma as the
+ * decimal separator (many locales' keypads only offer ","), and nothing but a
+ * plain non-negative decimal: `Number()` alone also takes "0x10", "1e3" and
+ * "-5", and turns "62,5" into NaN.
+ */
+export function parseDecimal(text: string): number | null {
+  const normalized = text.trim().replace(",", ".");
+  if (!DECIMAL_PATTERN.test(normalized)) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export function toMetricDistance(value: number, unit: DistanceUnit): number {
   return unit === "mi" ? value * KM_PER_MILE : value;
 }
@@ -27,10 +43,8 @@ export function textToMetricDistance(
   text: string,
   unit: DistanceUnit,
 ): number | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? toMetricDistance(parsed, unit) : null;
+  const parsed = parseDecimal(text);
+  return parsed === null ? null : toMetricDistance(parsed, unit);
 }
 
 export function toMetricWeight(value: number, unit: WeightUnit): number {
@@ -53,10 +67,8 @@ export function textToMetricWeight(
   text: string,
   unit: WeightUnit,
 ): number | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? toMetricWeight(parsed, unit) : null;
+  const parsed = parseDecimal(text);
+  return parsed === null ? null : toMetricWeight(parsed, unit);
 }
 
 export function toMetricHeight(value: number, unit: HeightUnit): number {
@@ -68,7 +80,8 @@ export function toDisplayHeightCm(
   heightUnit: HeightUnit,
 ): string {
   if (heightUnit === "in") {
-    const totalInches = valueInCm / CM_PER_INCH;
+    // Round first, so 71.97 in reads "6 ft 0 in" rather than "5 ft 12 in".
+    const totalInches = Number((valueInCm / CM_PER_INCH).toFixed(1));
     const feet = Math.floor(totalInches / 12);
     const inches = Number((totalInches - feet * 12).toFixed(1));
     return `${feet} ft ${inches} in`;
@@ -99,10 +112,8 @@ export function textToMetricLength(
   text: string,
   unit: HeightUnit,
 ): number | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? toMetricHeight(parsed, unit) : null;
+  const parsed = parseDecimal(text);
+  return parsed === null ? null : toMetricHeight(parsed, unit);
 }
 
 /**
@@ -119,13 +130,12 @@ function resolveText(
   toText: (canonical: number) => string,
   parse: (text: string) => number | null,
 ): number | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const entered = Number(trimmed);
+  const entered = parseDecimal(text);
+  if (entered === null) return null;
   for (const value of known) {
     if (value !== null && Number(toText(value)) === entered) return value;
   }
-  return parse(trimmed);
+  return parse(text);
 }
 
 /** Canonical kg for committed weight text. See `resolveText`. */

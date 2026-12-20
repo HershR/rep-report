@@ -16,23 +16,19 @@ export function formatElapsed(seconds: number): string {
  * second. Returns 0 when `startedAt` is absent. Shared by the active-workout
  * screen and the minimized workout bar so both show the same running clock.
  */
-export function useElapsedSeconds(startedAt: string | null | undefined): number {
-  const [elapsed, setElapsed] = useState(0);
+export function useElapsedSeconds(
+  startedAt: string | null | undefined,
+): number {
+  // The clock ticks; elapsed is derived from it, so a new `startedAt` reads
+  // right on its first render without resetting any state.
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!startedAt) {
-      setElapsed(0);
-      return;
-    }
-    const tick = () => {
-      setElapsed(
-        Math.max(0, Math.floor((Date.now() - Date.parse(startedAt)) / 1000)),
-      );
-    };
-    tick();
-    const timer = setInterval(tick, 1000);
+    if (!startedAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [startedAt]);
 
-  return elapsed;
+  if (!startedAt) return 0;
+  return Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
 }

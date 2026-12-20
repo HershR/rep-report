@@ -3,25 +3,15 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { createUuid, nowUtc } from "@/db/utils";
 import { measurements, type Measurement } from "@/db/schema";
+import {
+  isSupportedMeasurementType as isSupportedType,
+  SUPPORTED_MEASUREMENT_TYPES,
+  type SupportedMeasurementType,
+} from "@/features/measurements/types";
 import { toMetricHeight, toMetricWeight } from "@/lib/units";
 
-export const SUPPORTED_MEASUREMENT_TYPES = [
-  "weight",
-  "height",
-  "chest",
-  "waist",
-  "hips",
-  "shoulders",
-  "left_arm",
-  "right_arm",
-  "left_thigh",
-  "right_thigh",
-] as const;
-export type SupportedMeasurementType = (typeof SUPPORTED_MEASUREMENT_TYPES)[number];
-
-function isSupportedType(value: string): value is SupportedMeasurementType {
-  return (SUPPORTED_MEASUREMENT_TYPES as readonly string[]).includes(value);
-}
+export type { SupportedMeasurementType };
+export { SUPPORTED_MEASUREMENT_TYPES };
 
 /**
  * Measurements are stored canonically like every other quantity: body weight
@@ -38,9 +28,17 @@ function canonicalUnitFor(type: SupportedMeasurementType): "kg" | "cm" {
  * that keeps a stray one from reaching the UI unconverted.
  */
 function toCanonical(row: Measurement): Measurement {
-  if (row.unit === "lb") return { ...row, value: toMetricWeight(row.value, "lb"), unit: "kg" };
-  if (row.unit === "in") return { ...row, value: toMetricHeight(row.value, "in"), unit: "cm" };
+  if (row.unit === "lb")
+    return { ...row, value: toMetricWeight(row.value, "lb"), unit: "kg" };
+  if (row.unit === "in")
+    return { ...row, value: toMetricHeight(row.value, "in"), unit: "cm" };
   return row;
+}
+
+function assertPositiveValue(value: number): void {
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error("Measurement value must be a positive number");
+  }
 }
 
 /** `value` is canonical: kg for weight, cm for every other type. */
@@ -53,6 +51,7 @@ export async function createMeasurement(input: {
   if (!isSupportedType(input.measurementType)) {
     throw new Error("Unsupported measurement type");
   }
+  assertPositiveValue(input.value);
 
   const id = createUuid();
   const timestamp = nowUtc();
@@ -73,12 +72,20 @@ export async function createMeasurement(input: {
   return created;
 }
 
-export async function getMeasurementById(id: string): Promise<Measurement | null> {
-  const [row] = await db.select().from(measurements).where(eq(measurements.id, id)).limit(1);
+export async function getMeasurementById(
+  id: string,
+): Promise<Measurement | null> {
+  const [row] = await db
+    .select()
+    .from(measurements)
+    .where(eq(measurements.id, id))
+    .limit(1);
   return row ? toCanonical(row) : null;
 }
 
-export async function listMeasurements(measurementType?: string): Promise<Measurement[]> {
+export async function listMeasurements(
+  measurementType?: string,
+): Promise<Measurement[]> {
   const type = measurementType ?? "weight";
   if (!isSupportedType(type)) {
     return [];
@@ -102,4 +109,39 @@ export async function getLatestMeasurementByType(
     .orderBy(desc(measurements.measuredAt))
     .limit(1);
   return row ? toCanonical(row) : null;
+}
+
+/**
+ * Corrects an entry. `value` is canonical (kg for weight, cm otherwise); the
+ * row's unit is rewritten to match, so a legacy display-unit row comes out
+ * canonical too.
+ */
+export async function updateMeasurement(
+  id: string,
+  input: { value: number; measuredAt?: string },
+): Promise<Measurement> {
+  assertPositiveValue(input.value);
+  const existing = await getMeasurementById(id);
+  if (!existing) throw new Error("Measurement not found");
+  if (!isSupportedType(existing.measurementType)) {
+    throw new Error("Unsupported measurement type");
+  }
+
+  await db
+    .update(measurements)
+    .set({
+      value: input.value,
+      unit: canonicalUnitFor(existing.measurementType),
+      measuredAt: input.measuredAt ?? existing.measuredAt,
+      updatedAt: nowUtc(),
+    })
+    .where(eq(measurements.id, id));
+
+  const updated = await getMeasurementById(id);
+  if (!updated) throw new Error("Failed to update measurement");
+  return updated;
+}
+
+export async function deleteMeasurement(id: string): Promise<void> {
+  await db.delete(measurements).where(eq(measurements.id, id));
 }

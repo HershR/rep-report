@@ -8,7 +8,8 @@ import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
 import { TemplateSetRow } from "@/features/templates/components/TemplateSetRow";
-import { isCardioExercise } from "@/features/workouts/utils/isCardioExercise";
+import { isDurationTracked } from "@/features/exercises/tracking";
+import type { TrackingType } from "@/db/schema";
 
 type EditableSet = {
   localId: string;
@@ -21,7 +22,7 @@ type EditableSet = {
 type TemplateExerciseBlockProps = {
   exerciseId: string;
   exerciseName: string;
-  exerciseCategory: string | null;
+  trackingType: TrackingType;
   sets: EditableSet[];
   onAddSet: () => void;
   onDeleteExercise: () => void;
@@ -40,7 +41,7 @@ type TemplateExerciseBlockProps = {
 export function TemplateExerciseBlock({
   exerciseId,
   exerciseName,
-  exerciseCategory,
+  trackingType,
   sets,
   onAddSet,
   onDeleteExercise,
@@ -53,7 +54,7 @@ export function TemplateExerciseBlock({
 }: TemplateExerciseBlockProps) {
   const router = useRouter();
   const { distanceUnit, weightUnit } = useAppSettings();
-  const showDuration = isCardioExercise(exerciseCategory, exerciseName);
+  const showDuration = isDurationTracked(trackingType);
 
   const firstColumnLabel = showDuration ? "TIME" : "REPS";
   const secondColumnLabel = showDuration

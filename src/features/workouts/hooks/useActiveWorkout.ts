@@ -16,7 +16,7 @@ import {
 import { invalidateWorkoutDerivedQueries } from "@/features/workouts/hooks/invalidateWorkoutDerivedQueries";
 import type { WorkoutSetInput } from "@/features/workouts/types";
 
-const ACTIVE_WORKOUT_QUERY_KEY = ["active-workout"] as const;
+export const ACTIVE_WORKOUT_QUERY_KEY = ["active-workout"] as const;
 
 export function useActiveWorkout() {
   const queryClient = useQueryClient();
@@ -48,6 +48,8 @@ export function useActiveWorkout() {
   const finishMutation = useMutation({
     mutationFn: (input: { sessionId: string; discardUnlogged: boolean }) =>
       finishWorkout(input.sessionId, { discardUnlogged: input.discardUnlogged }),
+    // The workout screen says what failed and stays put.
+    meta: { handlesErrors: true },
     onSuccess: async (outcome) => {
       setActiveWorkoutCache(null);
       // A discarded workout never reached history, so nothing derived changed.
@@ -57,6 +59,7 @@ export function useActiveWorkout() {
 
   const cancelMutation = useMutation({
     mutationFn: (sessionId: string) => cancelWorkout(sessionId),
+    meta: { handlesErrors: true },
     onSuccess: () => {
       setActiveWorkoutCache(null);
     },

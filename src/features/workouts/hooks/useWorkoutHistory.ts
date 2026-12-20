@@ -1,16 +1,21 @@
-import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { useState } from "react";
 
 import { getCompletedWorkoutsByDate } from "@/features/workouts/repositories/workoutRepository";
+import { useToday } from "@/hooks/useToday";
 
 function toDateKey(date: Date): string {
   return format(date, "yyyy-MM-dd");
 }
 
 export function useWorkoutHistory() {
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const selectedDateKey = useMemo(() => toDateKey(selectedDate), [selectedDate]);
+  const today = useToday();
+  // Until the user picks a day the selection follows today, so a screen left
+  // open past midnight moves on with the calendar.
+  const [pickedDate, setPickedDate] = useState<Date | null>(null);
+  const selectedDate = pickedDate ?? today;
+  const selectedDateKey = toDateKey(selectedDate);
 
   const historyQuery = useQuery({
     queryKey: ["workout-history", selectedDateKey],
@@ -20,7 +25,7 @@ export function useWorkoutHistory() {
   return {
     selectedDate,
     selectedDateKey,
-    setSelectedDate,
+    setSelectedDate: (date: Date) => setPickedDate(date),
     workouts: historyQuery.data ?? [],
     isLoading: historyQuery.isLoading,
     error: historyQuery.error ?? null,

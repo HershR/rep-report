@@ -1,5 +1,11 @@
 import { useRouter, type Href } from "expo-router";
-import { Calculator, ChevronRight, Play, Plus, Settings } from "lucide-react-native";
+import {
+  Calculator,
+  ChevronRight,
+  Play,
+  Plus,
+  Settings,
+} from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import { CustomScreen } from "@/components/common";
@@ -11,6 +17,7 @@ import { Text } from "@/components/ui/text";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { useWorkoutTemplates } from "@/features/templates/hooks/useWorkoutTemplates";
 import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate";
+import { templateMarker } from "@/features/templates/utils/templateMarker";
 import { WeeklyProgressCard } from "@/features/workouts/components/WeeklyProgressCard";
 import { useStartWorkout } from "@/features/workouts/hooks/useStartWorkout";
 
@@ -55,12 +62,7 @@ export default function HomeScreen() {
       <Button
         size="lg"
         className="mt-3.5 h-14"
-        onPress={() =>
-          router.push({
-            pathname: "/workout/active",
-            params: { name: "Workout" },
-          })
-        }
+        onPress={() => startWorkout({ kind: "empty" })}
       >
         <Icon as={Plus} className="text-primary-foreground size-5" />
         <Text className="text-[16px]">Start empty workout</Text>
@@ -115,7 +117,7 @@ export default function HomeScreen() {
                   >
                     <View className="bg-surface-raised size-9 items-center justify-center rounded-md">
                       <Text variant="meta" className="text-text-2">
-                        {String.fromCharCode(65 + index)}
+                        {templateMarker(index)}
                       </Text>
                     </View>
                     <View className="flex-1 gap-1">

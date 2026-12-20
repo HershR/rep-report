@@ -1,21 +1,31 @@
+import Storage from "expo-sqlite/kv-store";
 import { AppState } from "react-native";
 import { create } from "zustand";
 
 import { announceRestComplete } from "@/features/workouts/restTimer/announceRestComplete";
 import {
   cancelRestAlert,
-  isRestAlertScheduled,
   scheduleRestAlert,
+  wasRestAlertPresented,
 } from "@/features/workouts/restTimer/restTimerNotifications";
+import {
+  parsePersistedRest,
+  REST_TIMER_STORAGE_KEY,
+  secondsUntil,
+  serializeRest,
+  type PersistedRest,
+} from "@/features/workouts/restTimer/restTimerSnapshot";
 
 /**
  * The rest countdown between sets. It lives here rather than in the workout
  * screen so it survives that screen unmounting: hiding the workout to the mini
  * bar used to drop a running rest with no alert at all.
  *
- * Ephemeral session state (see CLAUDE.md): not persisted. Time is derived from
- * a wall-clock `endsAt`, so it stays right across JS stalls and backgrounding;
- * the 1s ticker only drives re-renders and spots the end.
+ * Time is derived from a wall-clock `endsAt`, so it stays right across JS
+ * stalls and backgrounding; the 1s ticker only drives re-renders and spots the
+ * end. `endsAt` is also kept in expo-sqlite's key-value store (its own small
+ * database, not the app's), so a rest still running when the app is killed
+ * comes back with it.
  */
 
 /** An end noticed later than this means the app was asleep, not watching. */
@@ -33,14 +43,57 @@ type RestTimerState = {
   announcedAt: number | null;
 };
 
-export const useRestTimerStore = create<RestTimerState>(() => ({
-  endsAt: null,
-  totalSeconds: 0,
-  remainingSeconds: 0,
-  announcedAt: null,
-}));
+// --- Persistence -------------------------------------------------------------
+// Synchronous on purpose: the writes are one tiny row, and keeping them in
+// call order means a quick start-then-skip can't leave a stale rest on disk.
+
+function persist(rest: PersistedRest | null): void {
+  try {
+    if (rest) Storage.setItemSync(REST_TIMER_STORAGE_KEY, serializeRest(rest));
+    else Storage.removeItemSync(REST_TIMER_STORAGE_KEY);
+  } catch (error) {
+    console.warn("Couldn't persist the rest timer", error);
+  }
+}
+
+function readPersisted(): string | null {
+  try {
+    return Storage.getItemSync(REST_TIMER_STORAGE_KEY);
+  } catch (error) {
+    console.warn("Couldn't restore the rest timer", error);
+    return null;
+  }
+}
+
+function initialState(): RestTimerState {
+  const idle = {
+    endsAt: null,
+    totalSeconds: 0,
+    remainingSeconds: 0,
+    announcedAt: null,
+  };
+  const restored = parsePersistedRest(readPersisted(), Date.now());
+  if (restored.kind === "expired") {
+    // It ended while the app was closed - the OS alert was the announcement.
+    // Clear any alert still pending (an inexact alarm can lag) so a stale
+    // banner doesn't turn up later.
+    persist(null);
+    void cancelRestAlert().catch(() => {});
+  }
+  if (restored.kind !== "running") return idle;
+  return {
+    ...idle,
+    endsAt: restored.rest.endsAt,
+    totalSeconds: restored.rest.totalSeconds,
+    remainingSeconds: restored.remainingSeconds,
+  };
+}
+
+export const useRestTimerStore = create<RestTimerState>(initialState);
 
 const { getState, setState } = useRestTimerStore;
+
+// --- Ticking -----------------------------------------------------------------
 
 let ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -49,26 +102,34 @@ function stopTicker() {
   ticker = null;
 }
 
-function secondsUntil(endsAt: number, now: number): number {
-  return Math.max(0, Math.ceil((endsAt - now) / 1000));
+function announce() {
+  setState({ announcedAt: Date.now() });
+  announceRestComplete();
 }
 
 function finish(endsAt: number, now: number) {
   stopTicker();
   setState({ endsAt: null, remainingSeconds: 0 });
+  persist(null);
 
-  // In the background the scheduled notification is the alert - cancelling it
-  // here (Android keeps JS running for a while) would silence the user.
-  if (AppState.currentState !== "active") return;
-
-  const late = now - endsAt > LATE_TOLERANCE_MS;
-  // Back from the background after the end: the OS already told them, unless
-  // notifications were refused.
-  if (!late || !isRestAlertScheduled()) {
-    setState({ announcedAt: now });
-    announceRestComplete();
+  if (now - endsAt <= LATE_TOLERANCE_MS) {
+    // Watching it run out: the toast is the alert, and the handler hides the
+    // matching OS notification.
+    announce();
+    void cancelRestAlert().catch(() => {});
+    return;
   }
-  void cancelRestAlert().catch(() => {});
+
+  // Back from the background after the end. The OS alert is only proof the
+  // user was told if it was actually shown - refused permission, or an
+  // inexact alarm that hasn't fired yet, means nobody told them.
+  void wasRestAlertPresented()
+    .catch(() => false)
+    .then((presented) => {
+      if (!presented) announce();
+      return cancelRestAlert();
+    })
+    .catch(() => {});
 }
 
 function tick() {
@@ -79,6 +140,15 @@ function tick() {
   }
   const now = Date.now();
   if (now >= endsAt) {
+    // In the background the scheduled notification is the alert. Wait for the
+    // app to come back before deciding whether to announce it in-app too
+    // (Android keeps JS running a while; cancelling the alert here would
+    // silence the user).
+    if (AppState.currentState !== "active") {
+      stopTicker();
+      setState({ remainingSeconds: 0 });
+      return;
+    }
     finish(endsAt, now);
     return;
   }
@@ -89,27 +159,39 @@ function startTicker() {
   if (ticker === null) ticker = setInterval(tick, 1000);
 }
 
+AppState.addEventListener("change", (status) => {
+  if (status !== "active" || getState().endsAt === null) return;
+  tick();
+  startTicker();
+});
+
+if (getState().endsAt !== null) startTicker();
+
 /** Schedules the OS alert; failures (e.g. unsupported in Expo Go) leave the in-app timer working. */
 function scheduleAlert(endsAt: number) {
   void scheduleRestAlert(endsAt).catch(() => {});
 }
+
+// --- Actions -----------------------------------------------------------------
 
 /** Start (or restart) a rest to a full duration. */
 export function startRest(seconds: number) {
   if (seconds <= 0) return;
   const endsAt = Date.now() + seconds * 1000;
   setState({ endsAt, totalSeconds: seconds, remainingSeconds: seconds });
+  persist({ endsAt, totalSeconds: seconds });
   startTicker();
   scheduleAlert(endsAt);
 }
 
 /** Add or remove time from the running rest; never earlier than now. */
 export function addRestTime(deltaSeconds: number) {
-  const { endsAt } = getState();
+  const { endsAt, totalSeconds } = getState();
   if (endsAt === null) return;
   const now = Date.now();
   const next = Math.max(now, endsAt + deltaSeconds * 1000);
   setState({ endsAt: next, remainingSeconds: secondsUntil(next, now) });
+  persist({ endsAt: next, totalSeconds });
   scheduleAlert(next);
 }
 
@@ -117,6 +199,7 @@ export function addRestTime(deltaSeconds: number) {
 export function skipRest() {
   stopTicker();
   setState({ endsAt: null, remainingSeconds: 0 });
+  persist(null);
   void cancelRestAlert().catch(() => {});
 }
 

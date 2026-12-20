@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner-native";
+
+import type { WeightUnit } from "@/db/schema";
+import { checkSetPersonalRecord } from "@/features/personal-records/prDetection";
+import {
+  toastPersonalRecord,
+  toastWorkoutEnded,
+} from "@/features/workouts/components/workoutToasts";
+import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
+import {
+  skipRest,
+  startRest,
+} from "@/features/workouts/restTimer/restTimerStore";
+import type {
+  SetValuesPatch,
+  WorkoutEditorActions,
+  WorkoutSessionDetails,
+} from "@/features/workouts/types";
+import { SetUpdateQueue } from "@/features/workouts/utils/setUpdateQueue";
+
+/** Set-field edits wait this long for more typing before they are written. */
+export const SET_UPDATE_DEBOUNCE_MS = 400;
+
+type ActiveWorkoutEditorOptions = {
+  weightUnit: WeightUnit;
+  restTimerEnabled: boolean;
+  restTimerDefaultSeconds: number;
+  /** Leave the screen once the workout has ended. */
+  onEnded: () => void;
+};
+
+export type ActiveWorkoutEditor = {
+  actions: WorkoutEditorActions;
+  /** Writes any debounced edits now. False if one failed (already reported). */
+  flushPendingEdits: () => Promise<boolean>;
+  /** Ends the session; `discardUnlogged` drops unticked sets and empty exercises first. */
+  finish: (discardUnlogged: boolean) => Promise<void>;
+  /** Deletes the session outright. */
+  discard: () => Promise<void>;
+  rename: (name: string) => void;
+};
+
+/**
+ * The live workout's side of the shared editor: every action is written
+ * straight through to SQLite (the source of truth for a workout in progress).
+ * Field edits are debounced; logging a set commits at once, starts the rest
+ * timer and checks for a PR. Editing values never does either.
+ */
+export function useActiveWorkoutEditor(
+  workout: WorkoutSessionDetails | null,
+  {
+    weightUnit,
+    restTimerEnabled,
+    restTimerDefaultSeconds,
+    onEnded,
+  }: ActiveWorkoutEditorOptions,
+): ActiveWorkoutEditor {
+  const {
+    updateSet,
+    deleteSet,
+    addSetToWorkout,
+    addExerciseToWorkout,
+    removeExerciseFromWorkout,
+    renameWorkout,
+    finishWorkout,
+    cancelWorkout,
+  } = useActiveWorkout();
+
+  const [queue] = useState(
+    () =>
+      new SetUpdateQueue(
+        (setId, values) => updateSet({ setId, ...values }),
+        SET_UPDATE_DEBOUNCE_MS,
+      ),
+  );
+  useEffect(() => {
+    queue.setCommit((setId, values) => updateSet({ setId, ...values }));
+  }, [queue, updateSet]);
+
+  // Leaving the screen mid-edit still saves what was typed.
+  useEffect(() => () => void queue.flush().catch(() => {}), [queue]);
+
+  /**
+   * Finishing and discarding both tear the session down for good, so a second
+   * trigger (a double tap, or the other dialog action) would write against an
+   * already-deleted row. Reset on failure so the user can try again.
+   */
+  const isEndingRef = useRef(false);
+
+  const setCompleted = async (
+    setId: string,
+    isCompleted: boolean,
+    values: SetValuesPatch = {},
+  ) => {
+    // Any just-typed values land in the same write, so the PR check below
+    // never reads a stale value.
+    const pending = queue.take(setId);
+    let session: WorkoutSessionDetails;
+    try {
+      session = await updateSet({ setId, ...pending, ...values, isCompleted });
+    } catch {
+      return; // Reported by the global mutation toast.
+    }
+    if (!isCompleted) return;
+    if (restTimerEnabled) startRest(restTimerDefaultSeconds);
+    const pr = await checkSetPersonalRecord(session, setId).catch(() => null);
+    if (pr) toastPersonalRecord(pr, weightUnit);
+  };
+
+  const ignore = () => {}; // Failures are reported by the global mutation toast.
+
+  const actions: WorkoutEditorActions = {
+    addExercise: (exercise) => {
+      if (!workout) return;
+      addExerciseToWorkout({
+        workoutSessionId: workout.id,
+        exerciseId: exercise.id,
+      }).catch(ignore);
+    },
+    removeExercise: (workoutSessionExerciseId) => {
+      if (!workout) return;
+      const removed = workout.exercises.find(
+        (item) => item.id === workoutSessionExerciseId,
+      );
+      queue.drop(removed?.sets.map((set) => set.id) ?? []);
+      removeExerciseFromWorkout({
+        workoutSessionId: workout.id,
+        workoutSessionExerciseId,
+      }).catch(ignore);
+    },
+    addSet: (workoutSessionExerciseId) => {
+      addSetToWorkout({ workoutSessionExerciseId }).catch(ignore);
+    },
+    editSet: (setId, values) => queue.schedule(setId, values),
+    saveSet: (setId, values) => {
+      updateSet({ setId, ...queue.take(setId), ...values }).catch(ignore);
+    },
+    setCompleted: (setId, isCompleted, values) => {
+      void setCompleted(setId, isCompleted, values);
+    },
+    deleteSet: (setId) => {
+      queue.drop([setId]);
+      deleteSet(setId).catch(ignore);
+    },
+  };
+
+  const flushPendingEdits = async () => {
+    try {
+      await queue.flush();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const finish = async (discardUnlogged: boolean) => {
+    if (!workout || isEndingRef.current) return;
+    isEndingRef.current = true;
+    try {
+      if (!(await flushPendingEdits())) {
+        isEndingRef.current = false;
+        return;
+      }
+      const outcome = await finishWorkout({
+        sessionId: workout.id,
+        discardUnlogged,
+      });
+      skipRest();
+      toastWorkoutEnded(outcome);
+      onEnded();
+    } catch (error) {
+      isEndingRef.current = false;
+      console.error("Finishing the workout failed", error);
+      toast.error("Couldn't finish the workout", {
+        description: "Please try again.",
+      });
+    }
+  };
+
+  const discard = async () => {
+    if (!workout || isEndingRef.current) return;
+    isEndingRef.current = true;
+    // Held back while the session is deleted, and put back if that fails, so
+    // nothing typed is lost and nothing writes to rows being deleted.
+    const pending = queue.takeAll();
+    try {
+      await cancelWorkout(workout.id);
+      // The rest timer outlives this screen; don't let it alert for a workout
+      // that no longer exists.
+      skipRest();
+      onEnded();
+    } catch (error) {
+      isEndingRef.current = false;
+      queue.restore(pending);
+      console.error("Discarding the workout failed", error);
+      toast.error("Couldn't discard the workout", {
+        description: "Please try again.",
+      });
+    }
+  };
+
+  const rename = (name: string) => {
+    if (!workout) return;
+    const next = name.trim() || "Workout";
+    if (next === workout.name) return;
+    renameWorkout({ sessionId: workout.id, name: next }).catch(ignore);
+  };
+
+  return { actions, flushPendingEdits, finish, discard, rename };
+}

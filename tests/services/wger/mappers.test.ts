@@ -36,7 +36,25 @@ describe("mapWgerExerciseToSearchResult", () => {
       imageUrl: "https://wger.de/media/main.png",
       source: "wger",
       isFavorite: false,
+      trackingType: "weight_reps",
     });
+  });
+
+  test("tracks cardio-category exercises by duration, whatever the name", () => {
+    const rowing = mapWgerExerciseToSearchResult({
+      ...FULL,
+      category: { id: 15, name: "Cardio" },
+      translations: [{ id: 3, language: 2, name: "Rowing machine" }],
+    });
+    expect(rowing.trackingType).toBe("duration_distance");
+
+    // Review H2: "row" in the name used to make this cardio.
+    const barbellRow = mapWgerExerciseToSearchResult({
+      ...FULL,
+      category: { id: 12, name: "Back" },
+      translations: [{ id: 4, language: 2, name: "Barbell Row" }],
+    });
+    expect(barbellRow.trackingType).toBe("weight_reps");
   });
 
   test("falls back to the first translation, then to a placeholder name", () => {

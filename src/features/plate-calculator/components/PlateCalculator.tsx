@@ -18,6 +18,7 @@ import {
   type PlateGroup,
 } from "@/features/plate-calculator/plateMath";
 import { THEME } from "@/lib/theme";
+import { parseDecimal } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
 type PlateCounts = Record<number, number>;
@@ -30,11 +31,9 @@ type PlateCalculatorProps = {
   onApply?: (weight: number) => void;
 };
 
+/** Comma decimals too: many locales' keypads only offer ",". */
 function toNumber(value: string): number | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) ? parsed : null;
+  return parseDecimal(value);
 }
 
 function trim(value: number): string {
@@ -80,13 +79,24 @@ function BarChip({
           selected ? "text-primary-foreground" : "text-foreground",
         )}
       >
-        {preset.weight > 0 ? `${preset.label} ${preset.weight}${unit}` : preset.label}
+        {preset.weight > 0
+          ? `${preset.label} ${preset.weight}${unit}`
+          : preset.label}
       </Text>
     </Pressable>
   );
 }
 
-export function PlateCalculator({
+/**
+ * Bar presets, plate sizes and every number in the state are in `weightUnit`,
+ * so a unit change starts over (the key) rather than reading 20 kg of state
+ * as 20 lb.
+ */
+export function PlateCalculator(props: PlateCalculatorProps) {
+  return <PlateCalculatorBody key={props.weightUnit} {...props} />;
+}
+
+function PlateCalculatorBody({
   weightUnit,
   initialWeight,
   onApply,
@@ -114,23 +124,25 @@ export function PlateCalculator({
   const parsed = toNumber(weightText);
   const belowBar = parsed != null && parsed < barWeight;
   const remainder =
-    parsed != null && !belowBar
-      ? Number((parsed - loadedTotal).toFixed(2))
-      : 0;
+    parsed != null && !belowBar ? Number((parsed - loadedTotal).toFixed(2)) : 0;
 
   const onChangeWeight = (text: string) => {
     setWeightText(text);
     const value = toNumber(text);
     setCounts(
       value != null && value > 0
-        ? countsFromLoadout(computePlateLoadout(value, barWeight, sizes).perSide)
+        ? countsFromLoadout(
+            computePlateLoadout(value, barWeight, sizes).perSide,
+          )
         : {},
     );
   };
 
   const setCountsAndWeight = (next: PlateCounts) => {
     setCounts(next);
-    setWeightText(trim(loadedTotalFromCounts(toPerSide(next, sizes), barWeight)));
+    setWeightText(
+      trim(loadedTotalFromCounts(toPerSide(next, sizes), barWeight)),
+    );
   };
 
   const addPlate = (size: number) => {
@@ -234,7 +246,11 @@ export function PlateCalculator({
                   <Text
                     // Light on every plate color; the plate palette itself is
                     // the competition standard (constants.ts), not theme tokens.
-                    style={{ color: colors.foreground, fontSize: 9, fontWeight: "700" }}
+                    style={{
+                      color: colors.foreground,
+                      fontSize: 9,
+                      fontWeight: "700",
+                    }}
                   >
                     {trim(size)}
                   </Text>
@@ -285,7 +301,9 @@ export function PlateCalculator({
 
       {onApply ? (
         <Button
-          disabled={loadedTotal <= 0}
+          // Below the bar the loadout shows the bar alone, so applying would
+          // swap the typed target for the bar weight.
+          disabled={belowBar || loadedTotal <= 0}
           onPress={() => onApply(loadedTotal)}
         >
           <Text>{`Use ${trim(loadedTotal)} ${weightUnit}`}</Text>

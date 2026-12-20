@@ -1,5 +1,5 @@
 import type { ExerciseSearchResult } from "@/features/exercises/types";
-import { isCardioExercise } from "@/features/workouts/utils/isCardioExercise";
+import { isDurationTracked } from "@/features/exercises/tracking";
 import { mapWgerExerciseToSearchResult } from "@/services/wger/mappers";
 import type { WgerExerciseInfo } from "@/services/wger/types";
 
@@ -45,9 +45,8 @@ const FIXTURE_BY_WGER_ID = new Map(
  * exercise is byte-identical to one the user could have favourited from Search.
  *
  * Throws rather than degrading: a fixture that has drifted out of sync with
- * `DEMO_EXERCISE_WGER_IDS`, or an exercise whose name would be swallowed by
- * `isCardioExercise`, should fail loudly at seed time. A cardio-classified
- * exercise is silently excluded from personal records and its own progress
+ * `DEMO_EXERCISE_WGER_IDS`, or an exercise the mapper tracks by duration and
+ * distance, should fail loudly at seed time. Such an exercise is excluded from personal records and its own progress
  * chart, which is invisible in the UI and maddening to debug.
  */
 export function loadDemoExercises(): Record<
@@ -69,9 +68,9 @@ export function loadDemoExercises(): Record<
       }
 
       const mapped = mapWgerExerciseToSearchResult(raw);
-      if (isCardioExercise(mapped.category, mapped.name)) {
+      if (isDurationTracked(mapped.trackingType)) {
         throw new Error(
-          `Demo exercise "${mapped.name}" (${key}) is treated as cardio and would be excluded from records and charts`,
+          `Demo exercise "${mapped.name}" (${key}) is tracked by duration and would be excluded from records and charts`,
         );
       }
 

@@ -6,8 +6,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import type { WeightUnit } from "@/db/schema";
 import { ProgressLineChart } from "@/features/charts/components/ProgressLineChart";
+import {
+  availableMetrics,
+  chartPointsFor,
+  type ExerciseChartMetric,
+} from "@/features/charts/exerciseProgress";
 import { useExerciseChart } from "@/features/charts/hooks/useExerciseChart";
-import { toDisplayWeight } from "@/lib/units";
 
 type ExerciseProgressChartProps = {
   exerciseId: string;
@@ -16,13 +20,22 @@ type ExerciseProgressChartProps = {
   isCardio?: boolean;
 };
 
-type Metric = "weight" | "volume" | "e1rm";
+const TAB_LABEL: Record<ExerciseChartMetric, string> = {
+  weight: "Max weight",
+  volume: "Volume",
+  e1rm: "Est. 1RM",
+  reps: "Reps",
+};
 
-const METRIC_LABEL: Record<Metric, string> = {
+const METRIC_LABEL: Record<ExerciseChartMetric, string> = {
   weight: "Heaviest set",
   volume: "Session volume",
   e1rm: "Estimated 1RM",
+  reps: "Most reps",
 };
+
+const EMPTY_MESSAGE =
+  "Log at least two sessions with this exercise to see progress.";
 
 export function ExerciseProgressChart({
   exerciseId,
@@ -30,53 +43,60 @@ export function ExerciseProgressChart({
   isCardio = false,
 }: ExerciseProgressChartProps) {
   const { data, isLoading, isError, refetch } = useExerciseChart(exerciseId);
-  const [metric, setMetric] = useState<Metric>("weight");
+  const [picked, setPicked] = useState<ExerciseChartMetric | null>(null);
 
   if (isCardio) {
-    return <EmptyState message="Progress charts track strength work, so cardio isn't charted." />;
+    return (
+      <EmptyState message="Progress charts track strength work, so cardio isn't charted." />
+    );
   }
   if (isLoading) return <LoadingState />;
   if (isError) {
-    return <ErrorState title="Couldn't load this chart" onRetry={() => void refetch()} />;
+    return (
+      <ErrorState
+        title="Couldn't load this chart"
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   const series = data ?? [];
-  const points = series.map((point) => {
-    const raw =
-      metric === "weight"
-        ? point.maxWeightKg
-        : metric === "volume"
-          ? point.sessionVolumeKg
-          : point.maxEpleyKg;
-    return {
-      t: point.t,
-      value: Number(toDisplayWeight(raw, weightUnit).toFixed(1)),
-    };
-  });
+  const metrics = availableMetrics(series);
+  // A bodyweight exercise has no weight series, so it opens on reps.
+  const metric =
+    picked !== null && metrics.includes(picked)
+      ? picked
+      : (metrics[0] ?? "weight");
+  const points = chartPointsFor(series, metric, weightUnit);
+  const caption =
+    metric === "reps"
+      ? `${METRIC_LABEL[metric]} · last 3 months`
+      : `${METRIC_LABEL[metric]} · ${weightUnit} · last 3 months`;
 
   return (
     <View className="gap-3">
-      <Tabs value={metric} onValueChange={(value) => setMetric(value as Metric)}>
-        <TabsList className="w-full">
-          <TabsTrigger value="weight" className="flex-1">
-            <Text>Max weight</Text>
-          </TabsTrigger>
-          <TabsTrigger value="volume" className="flex-1">
-            <Text>Volume</Text>
-          </TabsTrigger>
-          <TabsTrigger value="e1rm" className="flex-1">
-            <Text>Est. 1RM</Text>
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {metrics.length > 1 ? (
+        <Tabs
+          value={metric}
+          onValueChange={(value) => setPicked(value as ExerciseChartMetric)}
+        >
+          <TabsList className="w-full">
+            {metrics.map((option) => (
+              <TabsTrigger key={option} value={option} className="flex-1">
+                <Text>{TAB_LABEL[option]}</Text>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      ) : null}
 
       <ProgressLineChart
         points={points}
-        emptyMessage="Log at least two sessions with this exercise to see progress."
+        emptyMessage={EMPTY_MESSAGE}
         formatY={(value) => `${Math.round(value)}`}
       />
       <Text variant="meta" className="text-text-3 text-center">
-        {`${METRIC_LABEL[metric]} · ${weightUnit} · last 3 months`.toUpperCase()}
+        {caption.toUpperCase()}
       </Text>
     </View>
   );

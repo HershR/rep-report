@@ -1,5 +1,6 @@
 import {
   durationDisplayToSeconds,
+  parseDurationText,
   formatDurationInput,
   secondsToDurationDisplay,
 } from "@/features/workouts/utils/durationInput";
@@ -52,7 +53,9 @@ describe("durationDisplayToSeconds", () => {
 
   test("round-trips with secondsToDurationDisplay", () => {
     for (const seconds of [1, 59, 60, 61, 599, 3599, 3600, 86_399, 359_999]) {
-      expect(durationDisplayToSeconds(secondsToDurationDisplay(seconds))).toBe(seconds);
+      expect(durationDisplayToSeconds(secondsToDurationDisplay(seconds))).toBe(
+        seconds,
+      );
     }
   });
 
@@ -60,5 +63,18 @@ describe("durationDisplayToSeconds", () => {
     // "90" is ninety seconds; "1:90" is 1 min + 90 s.
     expect(durationDisplayToSeconds(formatDurationInput("90"))).toBe(90);
     expect(durationDisplayToSeconds(formatDurationInput("190"))).toBe(150);
+  });
+});
+
+describe("parseDurationText", () => {
+  test.each([
+    ["", null],
+    ["   ", null],
+    ["0", null],
+    ["0:00", null],
+    ["5", 5],
+    ["1:30", 90],
+  ])("%p -> %p (review M8: empty is null, not 0)", (display, expected) => {
+    expect(parseDurationText(display)).toBe(expected);
   });
 });

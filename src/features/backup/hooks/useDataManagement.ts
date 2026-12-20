@@ -10,19 +10,22 @@ import {
   readBackupHeader,
   removeQuietly,
 } from "@/features/backup/backupFiles";
-import { BackupFormatError, NOT_A_BACKUP_MESSAGE } from "@/features/backup/errors";
+import {
+  BackupFormatError,
+  NOT_A_BACKUP_MESSAGE,
+} from "@/features/backup/errors";
 import {
   deleteAllData,
   restoreDatabaseFile,
   snapshotDatabase,
 } from "@/features/backup/repositories/backupRepository";
-import {
-  importLegacyBackup,
-  parseLegacyBackup,
-} from "@/features/backup/repositories/legacyBackupRepository";
+import { restoreLegacyBackup } from "@/features/backup/repositories/legacyBackupRepository";
 import { getWorkoutLogEntries } from "@/features/backup/repositories/workoutLogRepository";
 import { buildWorkoutLogCsv } from "@/features/backup/workoutLogCsv";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import {
+  APP_SETTINGS_QUERY_KEY,
+  useAppSettings,
+} from "@/features/profile/hooks/useAppSettings";
 import { skipRest } from "@/features/workouts/restTimer/restTimerStore";
 
 export type ExportDestination = "device" | "share";
@@ -60,7 +63,10 @@ function isPickerCancelled(error: unknown): boolean {
 type PickedDirectory = Awaited<ReturnType<typeof Directory.pickDirectoryAsync>>;
 
 /** Writes a snapshot of the database into a folder the user picked. */
-async function saveBackupTo(directory: PickedDirectory, fileName: string): Promise<void> {
+async function saveBackupTo(
+  directory: PickedDirectory,
+  fileName: string,
+): Promise<void> {
   const workDirectory = createWorkDirectory();
   try {
     const snapshot = snapshotDatabase(workDirectory, fileName);
@@ -88,7 +94,7 @@ async function restoreFrom(picked: File): Promise<void> {
       picked.copy(source);
       restoreDatabaseFile(source, workDirectory);
     } else if (kind === "legacy-json") {
-      importLegacyBackup(parseLegacyBackup(await picked.text()));
+      restoreLegacyBackup(await picked.text(), workDirectory);
     } else {
       throw new BackupFormatError(NOT_A_BACKUP_MESSAGE);
     }
@@ -105,22 +111,32 @@ export function useDataManagement() {
   // After a restore or wipe, every cached answer describes data that is gone,
   // and a running rest timer belongs to a workout that no longer exists.
   // resetQueries drops the cache and refetches whatever is on screen.
+  // Settings are refetched in place instead: reset, every screen would read
+  // the fallback units until the refetch landed.
   const afterDataReplaced = async () => {
     skipRest();
-    await queryClient.resetQueries();
+    await queryClient.refetchQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
+    await queryClient.resetQueries({
+      predicate: (query) => query.queryKey[0] !== APP_SETTINGS_QUERY_KEY[0],
+    });
   };
 
   const exportMutation = useMutation({
-    mutationFn: async (destination: ExportDestination): Promise<ExportOutcome> => {
+    meta: { handlesErrors: true },
+    mutationFn: async (
+      destination: ExportDestination,
+    ): Promise<ExportOutcome> => {
       const fileName = backupFileName();
 
       if (destination === "device") {
         // The system folder picker: Files on iOS, the storage access
         // framework on Android (Downloads, Documents, an SD card...).
-        const directory = await Directory.pickDirectoryAsync().catch((error: unknown) => {
-          if (isPickerCancelled(error)) return null;
-          throw error;
-        });
+        const directory = await Directory.pickDirectoryAsync().catch(
+          (error: unknown) => {
+            if (isPickerCancelled(error)) return null;
+            throw error;
+          },
+        );
         if (!directory) return { status: "cancelled" };
         await saveBackupTo(directory, fileName);
         return { status: "saved", fileName };
@@ -141,6 +157,7 @@ export function useDataManagement() {
   // A spreadsheet-friendly log of finished workouts. One-way: it can't be
   // restored, the database backup is the only restorable format.
   const csvMutation = useMutation({
+    meta: { handlesErrors: true },
     mutationFn: async (): Promise<CsvExportOutcome> => {
       const entries = await getWorkoutLogEntries();
       if (entries.length === 0) return { status: "empty" };
@@ -158,6 +175,7 @@ export function useDataManagement() {
   });
 
   const restoreMutation = useMutation({
+    meta: { handlesErrors: true },
     mutationFn: async (): Promise<RestoreOutcome> => {
       // Any file type: `.db` has no registered MIME type on Android, and
       // saved backups often come back as octet-stream. The header is sniffed
@@ -180,6 +198,7 @@ export function useDataManagement() {
   });
 
   const deleteMutation = useMutation({
+    meta: { handlesErrors: true },
     mutationFn: async () => deleteAllData(),
     onSuccess: afterDataReplaced,
   });

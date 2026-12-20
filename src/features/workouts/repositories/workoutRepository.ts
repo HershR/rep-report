@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, max, ne } from "drizzle-orm";
 import { differenceInCalendarDays, format, startOfWeek, subWeeks } from "date-fns";
 
 import { db } from "@/db/client";
@@ -13,36 +13,8 @@ import {
   workoutSets,
   type WorkoutSession,
 } from "@/db/schema";
-import type { Exercise } from "@/features/exercises/types";
+import { mapRowToExercise } from "@/features/exercises/repositories/exerciseRepository";
 import type { WorkoutSessionDetails, WorkoutSessionExerciseWithDetails } from "@/features/workouts/types";
-
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function toExercise(row: typeof exercises.$inferSelect): Exercise {
-  return {
-    id: row.id,
-    wgerExerciseId: row.wgerExerciseId,
-    name: row.name,
-    description: row.description,
-    category: row.category,
-    equipment: parseJsonArray(row.equipment),
-    primaryMuscles: parseJsonArray(row.primaryMuscles),
-    secondaryMuscles: parseJsonArray(row.secondaryMuscles),
-    imageUrl: row.imageUrl,
-    source: row.source,
-    isFavorite: row.isFavorite === 1,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
 
 async function hydrateWorkoutSession(sessionId: string): Promise<WorkoutSessionDetails | null> {
   const [session] = await db.select().from(workoutSessions).where(eq(workoutSessions.id, sessionId)).limit(1);
@@ -79,7 +51,7 @@ async function hydrateWorkoutSession(sessionId: string): Promise<WorkoutSessionD
     )
     .orderBy(asc(workoutSets.orderIndex));
 
-  const exerciseMap = new Map(exerciseRows.map((row) => [row.id, toExercise(row)]));
+  const exerciseMap = new Map(exerciseRows.map((row) => [row.id, mapRowToExercise(row)]));
   const setsBySessionExerciseId = new Map<string, typeof setRows>();
   for (const set of setRows) {
     const list = setsBySessionExerciseId.get(set.workoutSessionExerciseId) ?? [];
@@ -105,24 +77,12 @@ async function hydrateWorkoutSession(sessionId: string): Promise<WorkoutSessionD
   };
 }
 
-async function getNextExerciseOrderIndex(workoutSessionId: string): Promise<number> {
-  const rows = await db
-    .select({ orderIndex: workoutSessionExercises.orderIndex })
-    .from(workoutSessionExercises)
-    .where(eq(workoutSessionExercises.workoutSessionId, workoutSessionId))
-    .orderBy(desc(workoutSessionExercises.orderIndex))
-    .limit(1);
-  return (rows[0]?.orderIndex ?? -1) + 1;
-}
-
-async function getNextSetOrderIndex(workoutSessionExerciseId: string): Promise<number> {
-  const rows = await db
-    .select({ orderIndex: workoutSets.orderIndex })
-    .from(workoutSets)
-    .where(eq(workoutSets.workoutSessionExerciseId, workoutSessionExerciseId))
-    .orderBy(desc(workoutSets.orderIndex))
-    .limit(1);
-  return (rows[0]?.orderIndex ?? -1) + 1;
+/**
+ * The next order index among `rows`, read inside the caller's transaction so
+ * two adds can never both see the same maximum and insert the same index.
+ */
+function nextOrderIndex(row: { maxIndex: number | null } | undefined): number {
+  return (row?.maxIndex ?? -1) + 1;
 }
 
 /** The exercises and sets a new session starts with, already in order. */
@@ -402,13 +362,14 @@ export type WeeklyProgress = {
 };
 
 /**
- * Totals for the current week (Monday-start, local time). `completedAt` is a
- * UTC ISO instant, so comparing against the local Monday-midnight instant
- * (`startOfWeek(..., { weekStartsOn: 1 }).toISOString()`) correctly scopes to
- * "this week" — ISO-UTC strings sort chronologically, so a string compare works.
+ * Totals for the Monday-start week (local time) containing `day` - pass the
+ * day held in the query key, so the query and its answer always agree on which
+ * week. `completedAt` is a UTC ISO instant, so comparing against the local
+ * Monday-midnight instant as ISO text scopes to the week: ISO-UTC strings sort
+ * chronologically.
  */
-export async function getCurrentWeekProgress(): Promise<WeeklyProgress> {
-  const weekStart = startOfWeek(new Date(), { weekStartsOn: 1 });
+export async function getWeekProgress(day: Date): Promise<WeeklyProgress> {
+  const weekStart = startOfWeek(day, { weekStartsOn: 1 });
   const weekStartIso = weekStart.toISOString();
   const previousWeekStartIso = subWeeks(weekStart, 1).toISOString();
 
@@ -861,16 +822,30 @@ export async function addExerciseToWorkout(input: {
 }): Promise<WorkoutSessionDetails> {
   const id = createUuid();
   const timestamp = nowUtc();
-  const orderIndex = input.orderIndex ?? (await getNextExerciseOrderIndex(input.workoutSessionId));
 
-  await db.insert(workoutSessionExercises).values({
-    id,
-    workoutSessionId: input.workoutSessionId,
-    exerciseId: input.exerciseId,
-    orderIndex,
-    notes: input.notes ?? null,
-    createdAt: timestamp,
-    updatedAt: timestamp,
+  // Synchronous on expo-sqlite - see insertActiveSession. Reading the next
+  // index and inserting in one transaction keeps concurrent adds distinct.
+  db.transaction((tx) => {
+    const orderIndex =
+      input.orderIndex ??
+      nextOrderIndex(
+        tx
+          .select({ maxIndex: max(workoutSessionExercises.orderIndex) })
+          .from(workoutSessionExercises)
+          .where(eq(workoutSessionExercises.workoutSessionId, input.workoutSessionId))
+          .get(),
+      );
+    tx.insert(workoutSessionExercises)
+      .values({
+        id,
+        workoutSessionId: input.workoutSessionId,
+        exerciseId: input.exerciseId,
+        orderIndex,
+        notes: input.notes ?? null,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      .run();
   });
 
   const hydrated = await hydrateWorkoutSession(input.workoutSessionId);
@@ -882,22 +857,26 @@ export async function removeExerciseFromWorkout(
   workoutSessionId: string,
   workoutSessionExerciseId: string,
 ): Promise<WorkoutSessionDetails> {
-  await db.delete(workoutSessionExercises).where(eq(workoutSessionExercises.id, workoutSessionExerciseId));
-  const rows = await db
-    .select()
-    .from(workoutSessionExercises)
-    .where(eq(workoutSessionExercises.workoutSessionId, workoutSessionId))
-    .orderBy(asc(workoutSessionExercises.orderIndex));
-
   const timestamp = nowUtc();
-  for (const [index, row] of rows.entries()) {
-    if (row.orderIndex !== index) {
-      await db
-        .update(workoutSessionExercises)
+  // Delete and re-number together, so a failure can't leave a gap.
+  db.transaction((tx) => {
+    tx.delete(workoutSessionExercises)
+      .where(eq(workoutSessionExercises.id, workoutSessionExerciseId))
+      .run();
+    const rows = tx
+      .select({ id: workoutSessionExercises.id, orderIndex: workoutSessionExercises.orderIndex })
+      .from(workoutSessionExercises)
+      .where(eq(workoutSessionExercises.workoutSessionId, workoutSessionId))
+      .orderBy(asc(workoutSessionExercises.orderIndex))
+      .all();
+    for (const [index, row] of rows.entries()) {
+      if (row.orderIndex === index) continue;
+      tx.update(workoutSessionExercises)
         .set({ orderIndex: index, updatedAt: timestamp })
-        .where(eq(workoutSessionExercises.id, row.id));
+        .where(eq(workoutSessionExercises.id, row.id))
+        .run();
     }
-  }
+  });
 
   const hydrated = await hydrateWorkoutSession(workoutSessionId);
   if (!hydrated) throw new Error("Failed remove exercise from workout");
@@ -916,30 +895,44 @@ export async function addSetToWorkout(input: {
 }): Promise<WorkoutSessionDetails> {
   const id = createUuid();
   const timestamp = nowUtc();
-  const orderIndex = input.orderIndex ?? (await getNextSetOrderIndex(input.workoutSessionExerciseId));
 
-  await db.insert(workoutSets).values({
-    id,
-    workoutSessionExerciseId: input.workoutSessionExerciseId,
-    orderIndex,
-    reps: input.reps ?? null,
-    weight: input.weight ?? null,
-    durationSeconds: input.durationSeconds ?? null,
-    distance: input.distance ?? null,
-    isCompleted: input.isCompleted ? 1 : 0,
-    setType: input.setType ?? "normal",
-    createdAt: timestamp,
-    updatedAt: timestamp,
+  // Synchronous on expo-sqlite - see insertActiveSession.
+  const workoutSessionId = db.transaction((tx) => {
+    const sessionExercise = tx
+      .select({ workoutSessionId: workoutSessionExercises.workoutSessionId })
+      .from(workoutSessionExercises)
+      .where(eq(workoutSessionExercises.id, input.workoutSessionExerciseId))
+      .get();
+    if (!sessionExercise) throw new Error("Workout exercise not found");
+
+    const orderIndex =
+      input.orderIndex ??
+      nextOrderIndex(
+        tx
+          .select({ maxIndex: max(workoutSets.orderIndex) })
+          .from(workoutSets)
+          .where(eq(workoutSets.workoutSessionExerciseId, input.workoutSessionExerciseId))
+          .get(),
+      );
+    tx.insert(workoutSets)
+      .values({
+        id,
+        workoutSessionExerciseId: input.workoutSessionExerciseId,
+        orderIndex,
+        reps: input.reps ?? null,
+        weight: input.weight ?? null,
+        durationSeconds: input.durationSeconds ?? null,
+        distance: input.distance ?? null,
+        isCompleted: input.isCompleted ? 1 : 0,
+        setType: input.setType ?? "normal",
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      .run();
+    return sessionExercise.workoutSessionId;
   });
 
-  const [sessionExercise] = await db
-    .select()
-    .from(workoutSessionExercises)
-    .where(eq(workoutSessionExercises.id, input.workoutSessionExerciseId))
-    .limit(1);
-  if (!sessionExercise) throw new Error("Workout exercise not found");
-
-  const hydrated = await hydrateWorkoutSession(sessionExercise.workoutSessionId);
+  const hydrated = await hydrateWorkoutSession(workoutSessionId);
   if (!hydrated) throw new Error("Failed add workout set");
   return hydrated;
 }
@@ -986,30 +979,41 @@ export async function updateSet(
 }
 
 export async function deleteSet(setId: string): Promise<WorkoutSessionDetails> {
-  const [setRow] = await db.select().from(workoutSets).where(eq(workoutSets.id, setId)).limit(1);
-  if (!setRow) throw new Error("Workout set not found");
-
-  const [sessionExercise] = await db
-    .select()
-    .from(workoutSessionExercises)
-    .where(eq(workoutSessionExercises.id, setRow.workoutSessionExerciseId))
-    .limit(1);
-  if (!sessionExercise) throw new Error("Workout exercise not found");
-
-  await db.delete(workoutSets).where(eq(workoutSets.id, setId));
-  const rows = await db
-    .select()
-    .from(workoutSets)
-    .where(eq(workoutSets.workoutSessionExerciseId, setRow.workoutSessionExerciseId))
-    .orderBy(asc(workoutSets.orderIndex));
   const timestamp = nowUtc();
-  for (const [index, row] of rows.entries()) {
-    if (row.orderIndex !== index) {
-      await db.update(workoutSets).set({ orderIndex: index, updatedAt: timestamp }).where(eq(workoutSets.id, row.id));
-    }
-  }
+  // Delete and re-number together, so a failure can't leave a gap.
+  const workoutSessionId = db.transaction((tx) => {
+    const setRow = tx
+      .select({ workoutSessionExerciseId: workoutSets.workoutSessionExerciseId })
+      .from(workoutSets)
+      .where(eq(workoutSets.id, setId))
+      .get();
+    if (!setRow) throw new Error("Workout set not found");
 
-  const hydrated = await hydrateWorkoutSession(sessionExercise.workoutSessionId);
+    const sessionExercise = tx
+      .select({ workoutSessionId: workoutSessionExercises.workoutSessionId })
+      .from(workoutSessionExercises)
+      .where(eq(workoutSessionExercises.id, setRow.workoutSessionExerciseId))
+      .get();
+    if (!sessionExercise) throw new Error("Workout exercise not found");
+
+    tx.delete(workoutSets).where(eq(workoutSets.id, setId)).run();
+    const rows = tx
+      .select({ id: workoutSets.id, orderIndex: workoutSets.orderIndex })
+      .from(workoutSets)
+      .where(eq(workoutSets.workoutSessionExerciseId, setRow.workoutSessionExerciseId))
+      .orderBy(asc(workoutSets.orderIndex))
+      .all();
+    for (const [index, row] of rows.entries()) {
+      if (row.orderIndex === index) continue;
+      tx.update(workoutSets)
+        .set({ orderIndex: index, updatedAt: timestamp })
+        .where(eq(workoutSets.id, row.id))
+        .run();
+    }
+    return sessionExercise.workoutSessionId;
+  });
+
+  const hydrated = await hydrateWorkoutSession(workoutSessionId);
   if (!hydrated) throw new Error("Failed delete workout set");
   return hydrated;
 }

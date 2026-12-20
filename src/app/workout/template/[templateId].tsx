@@ -1,12 +1,20 @@
 import { useState } from "react";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { toast } from "sonner-native";
 
-import { CustomScreen, ErrorState, LoadingState, ScreenHeader } from "@/components/common";
+import {
+  CustomScreen,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  ScreenHeader,
+} from "@/components/common";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
-import { TemplateEditor } from "../../../features/templates/components/TemplateEditor";
+import { TemplateEditor } from "@/features/templates/components/TemplateEditor";
+import { useUnsavedChangesGuard } from "@/features/templates/hooks/useUnsavedChangesGuard";
 import { useWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplate";
 import { useWorkoutTemplates } from "@/features/templates/hooks/useWorkoutTemplates";
 import {
@@ -21,19 +29,41 @@ export default function TemplateDetailScreen() {
   const { favorites } = useFavoriteExercises();
   const { template, isLoading, error, refetch, saveWorkoutTemplate, isSaving } =
     useWorkoutTemplate(templateId);
-  const { deleteWorkoutTemplate } = useWorkoutTemplates();
+  const { deleteWorkoutTemplate, isDeleting } = useWorkoutTemplates();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const guard = useUnsavedChangesGuard(isDirty);
+
+  // Templates open from Home as well as Saved, so leave the way we came.
+  const leave = () => {
+    guard.allowLeave();
+    if (router.canGoBack()) router.back();
+    else router.replace("/saved" as Href);
+  };
 
   const onSave = async (value: TemplateEditorValue) => {
     if (!templateId || !template) return;
-    await saveWorkoutTemplate(templateDraftFromEditor(value));
+    try {
+      await saveWorkoutTemplate(templateDraftFromEditor(value));
+    } catch {
+      // The global mutation toast reports it; the edits stay on screen.
+      return;
+    }
+    toast.success("Template saved");
+    leave();
   };
 
   const onDeleteTemplate = async () => {
     if (!templateId) return;
-    await deleteWorkoutTemplate(templateId);
-    router.replace("/(tabs)/saved");
+    try {
+      await deleteWorkoutTemplate(templateId);
+    } catch {
+      return;
+    }
+    leave();
   };
+
+  const notFound = !isLoading && !error && !template;
 
   return (
     <CustomScreen scroll>
@@ -50,6 +80,13 @@ export default function TemplateDetailScreen() {
           onRetry={() => void refetch()}
         />
       ) : null}
+      {notFound ? (
+        <EmptyState
+          className="mt-4"
+          message="This template no longer exists."
+          actions={[{ label: "Go back", onPress: leave }]}
+        />
+      ) : null}
 
       {!isLoading && template ? (
         <>
@@ -58,8 +95,13 @@ export default function TemplateDetailScreen() {
             favorites={favorites}
             isSaving={isSaving}
             onSave={onSave}
+            onDirtyChange={setIsDirty}
           />
-          <Button variant="ghost" onPress={() => setDeleteConfirmOpen(true)}>
+          <Button
+            variant="ghost"
+            disabled={isDeleting}
+            onPress={() => setDeleteConfirmOpen(true)}
+          >
             <Text className="text-destructive">Delete template</Text>
           </Button>
         </>
@@ -76,6 +118,19 @@ export default function TemplateDetailScreen() {
           setDeleteConfirmOpen(false);
           void onDeleteTemplate();
         }}
+      />
+
+      <ConfirmDialog
+        open={guard.isConfirmOpen}
+        onOpenChange={(open) => {
+          if (!open) guard.cancelDiscard();
+        }}
+        title="Discard changes?"
+        description="Your edits to this template haven't been saved."
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        destructive
+        onConfirm={guard.confirmDiscard}
       />
     </CustomScreen>
   );

@@ -41,7 +41,9 @@ function BackButton() {
       hitSlop={8}
       accessibilityLabel="Back"
       role="button"
-      onPress={() => router.back()}
+      // A deep link opens the screen with nothing beneath it, and back() then
+      // has nowhere to go (GO_BACK not handled).
+      onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
     >
       <Icon as={ChevronLeft} className="text-foreground size-6" />
     </Pressable>

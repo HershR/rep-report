@@ -1,13 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { toast } from "sonner-native";
 import { Image as ExpoImage } from "expo-image";
 import { Bookmark, ChevronLeft, Plus } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { CustomScreen, EmptyState, ErrorState, LoadingState } from "@/components/common";
+import {
+  ChoiceChip,
+  CustomScreen,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/common";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FadeInView } from "@/components/ui/fade-in-view";
@@ -15,18 +19,26 @@ import { Icon } from "@/components/ui/icon";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import { ExerciseProgressChart } from "@/features/charts/components/ExerciseProgressChart";
-import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
-import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
-import { isCardioExercise } from "@/features/workouts/utils/isCardioExercise";
+import { useAddExerciseToWorkout } from "@/features/exercises/hooks/useAddExerciseToWorkout";
 import {
-  getExerciseById,
-  getExerciseByWgerId,
-} from "@/features/exercises/repositories/exerciseRepository";
+  toWgerSnapshot,
+  useExerciseDetail,
+  type ExerciseDetailSource,
+} from "@/features/exercises/hooks/useExerciseDetail";
+import {
+  useFavoriteExercises,
+  useFavoriteWgerIds,
+} from "@/features/exercises/hooks/useFavoriteExercises";
+import { useExerciseTrackingType } from "@/features/exercises/hooks/useExerciseTrackingType";
+import {
+  isDurationTracked,
+  TRACKING_TYPE_OPTIONS,
+} from "@/features/exercises/tracking";
 import { useExercisePersonalRecords } from "@/features/personal-records/hooks/usePersonalRecords";
 import type { PersonalRecordEntry } from "@/features/personal-records/types";
 import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
 import { toDisplayWeight, weightToText } from "@/lib/units";
-import { getWgerExerciseById, WgerUnavailableError } from "@/services/wger/client";
+
 const blurhash =
   "|rF?hV%2WCj[ayj[a|j[az_NaeWBj@ayfRayfQfQM{M|azj[azf6fQfQfQIpWXofj[ayj[j[fQayWCoeoeaya}j[ayfQa{oLj?j[WVj[ayayj[fQoff7azayj[ayj[j[ayofayayayj[fQj[ayayj[ayfjj[j[ayjuayj[";
 
@@ -75,7 +87,9 @@ function Stat({
   );
 }
 
-function mostRecentAchievedAt(entries: (PersonalRecordEntry | null)[]): string | null {
+function mostRecentAchievedAt(
+  entries: (PersonalRecordEntry | null)[],
+): string | null {
   const dates = entries
     .filter((entry): entry is PersonalRecordEntry => Boolean(entry))
     .map((entry) => entry.achievedAt);
@@ -87,47 +101,26 @@ export default function ExerciseDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     exerciseId: string;
-    source?: "local" | "wger";
+    source?: ExerciseDetailSource;
   }>();
   const source = params.source ?? "wger";
-  const exerciseId = params.exerciseId;
   const [tab, setTab] = useState<"details" | "records" | "charts">("details");
 
-  const { saveFavoriteExercise, removeFavoriteExercise } = useFavoriteExercises();
   const {
-    activeWorkout,
-    startWorkout,
-    addExerciseToWorkout,
-    isSaving: workoutSaving,
-  } = useActiveWorkout();
-  const [addingToWorkout, setAddingToWorkout] = useState(false);
+    exercise: item,
+    localExerciseId,
+    isLoading,
+    isError,
+    isUnavailable,
+    refetch,
+  } = useExerciseDetail(source, params.exerciseId);
+  const { setFavorite } = useFavoriteExercises();
+  const { setTrackingType, isUpdating: isUpdatingTracking } =
+    useExerciseTrackingType();
+  const favoriteWgerIds = useFavoriteWgerIds();
+  const { addToWorkout, isReady, isAdding, hasActiveWorkout } =
+    useAddExerciseToWorkout();
   const { weightUnit } = useAppSettings();
-
-  const query = useQuery({
-    queryKey: ["exercise-detail", source, exerciseId],
-    enabled: Boolean(exerciseId),
-    queryFn: async () => {
-      if (!exerciseId) return null;
-      if (source === "local") {
-        return getExerciseById(exerciseId);
-      }
-      // Prefer the local copy of a WGER exercise when there is one: it opens
-      // offline, carries the right favorite state, and - having a local id -
-      // unlocks records and charts. Only an exercise never saved or logged
-      // needs the network.
-      const local = await getExerciseByWgerId(Number(exerciseId));
-      if (local) return local;
-      return getWgerExerciseById(Number(exerciseId));
-    },
-  });
-
-  const item = query.data;
-  /**
-   * The local row id, when this exercise has one. History, records and charts
-   * all hang off it - gating them on the `source` route param instead hid them
-   * for any saved exercise opened from Search.
-   */
-  const localExerciseId = item && "createdAt" in item ? item.id : null;
 
   const { records: personalRecords, isLoading: personalRecordsLoading } =
     useExercisePersonalRecords(localExerciseId ?? undefined);
@@ -141,88 +134,13 @@ export default function ExerciseDetailScreen() {
       ])
     : null;
   const isCustom = item?.source === "custom";
-  const canFavorite = Boolean(item?.wgerExerciseId);
-
-  /**
-   * Sessions reference local exercise rows, and a wger exercise only gets one
-   * by being saved - which is also how the workout picker finds it later. So
-   * an unsaved exercise is saved on the way in, and the toast says so.
-   */
-  const onAddToWorkout = async () => {
-    if (!item) return;
-    setAddingToWorkout(true);
-    try {
-      let localId = localExerciseId;
-      let didSave = false;
-
-      if (!localId && item.wgerExerciseId !== null) {
-        const saved = await saveFavoriteExercise({
-          id: String(item.wgerExerciseId),
-          wgerExerciseId: item.wgerExerciseId,
-          name: item.name,
-          description: item.description,
-          category: item.category,
-          equipment: item.equipment,
-          primaryMuscles: item.primaryMuscles,
-          secondaryMuscles: item.secondaryMuscles,
-          imageUrl: item.imageUrl,
-          source: "wger",
-          isFavorite: true,
-        });
-        localId = saved.id;
-        didSave = true;
-      }
-      if (!localId) return;
-
-      const hadWorkout = activeWorkout?.status === "active";
-      const session = hadWorkout
-        ? activeWorkout
-        : await startWorkout({ name: "Workout" });
-
-      await addExerciseToWorkout({
-        workoutSessionId: session.id,
-        exerciseId: localId,
-      });
-
-      if (hadWorkout) {
-        toast.success(
-          didSave
-            ? `Saved and added to ${session.name}`
-            : `Added to ${session.name}`,
-        );
-      } else {
-        // A workout that did not exist a moment ago deserves to be shown.
-        router.push({
-          pathname: "/workout/active",
-          params: { sessionId: session.id },
-        });
-      }
-    } finally {
-      setAddingToWorkout(false);
-    }
-  };
-
-  const onToggleFavorite = async () => {
-    if (!item || item.wgerExerciseId === null) return;
-    if (item.isFavorite) {
-      await removeFavoriteExercise({ wgerExerciseId: item.wgerExerciseId });
-      return;
-    }
-
-    await saveFavoriteExercise({
-      id: String(item.wgerExerciseId),
-      wgerExerciseId: item.wgerExerciseId,
-      name: item.name,
-      description: item.description,
-      category: item.category,
-      equipment: item.equipment,
-      primaryMuscles: item.primaryMuscles,
-      secondaryMuscles: item.secondaryMuscles,
-      imageUrl: item.imageUrl,
-      source: "wger",
-      isFavorite: true,
-    });
-  };
+  const wgerSnapshot = item ? toWgerSnapshot(item) : null;
+  // The local favorites query flips at once on a tap; the detail query only
+  // catches up after the write.
+  const isFavorite =
+    item?.wgerExerciseId != null && favoriteWgerIds
+      ? favoriteWgerIds.has(item.wgerExerciseId)
+      : (item?.isFavorite ?? false);
 
   return (
     <CustomScreen
@@ -233,12 +151,13 @@ export default function ExerciseDetailScreen() {
           <View className="border-border bg-surface-sunken border-t px-4 pt-3.5 pb-5">
             <Button
               size="lg"
-              loading={addingToWorkout || workoutSaving}
-              onPress={() => void onAddToWorkout()}
+              disabled={!isReady}
+              loading={isAdding}
+              onPress={() => void addToWorkout(item, localExerciseId)}
             >
               <Icon as={Plus} className="text-primary-foreground size-[18px]" />
               <Text>
-                {activeWorkout?.status === "active"
+                {hasActiveWorkout
                   ? "Add to workout"
                   : "Start workout with this"}
               </Text>
@@ -263,18 +182,20 @@ export default function ExerciseDetailScreen() {
             size="icon"
             className={cn(
               "size-11 rounded-full",
-              item.isFavorite && "bg-primary/10",
+              isFavorite && "bg-primary/10",
             )}
-            disabled={!canFavorite}
+            disabled={!wgerSnapshot}
             accessibilityLabel={
-              item.isFavorite ? "Remove from saved" : "Save exercise"
+              isFavorite ? "Remove from saved" : "Save exercise"
             }
-            onPress={() => void onToggleFavorite()}
+            onPress={() => {
+              if (wgerSnapshot) setFavorite(wgerSnapshot, !isFavorite);
+            }}
           >
             <Icon
               as={Bookmark}
-              className={item.isFavorite ? "text-primary" : "text-text-3"}
-              fill={item.isFavorite ? "currentColor" : "none"}
+              className={isFavorite ? "text-primary" : "text-text-3"}
+              fill={isFavorite ? "currentColor" : "none"}
             />
           </Button>
         ) : null}
@@ -301,26 +222,26 @@ export default function ExerciseDetailScreen() {
         </View>
       ) : null}
 
-      {query.isLoading ? <LoadingState className="mt-4" /> : null}
+      {isLoading ? <LoadingState className="mt-4" /> : null}
 
-      {query.isError ? (
+      {isError ? (
         <ErrorState
           className="mt-4"
           title={
-            query.error instanceof WgerUnavailableError
+            isUnavailable
               ? "This exercise needs a connection"
               : "Couldn't load this exercise"
           }
           message={
-            query.error instanceof WgerUnavailableError
+            isUnavailable
               ? "Save it while online and it'll open offline from then on."
               : undefined
           }
-          onRetry={() => void query.refetch()}
+          onRetry={refetch}
         />
       ) : null}
 
-      {!query.isLoading && !query.isError && !item ? (
+      {!isLoading && !isError && !item ? (
         <EmptyState className="mt-4" message="Exercise not found." />
       ) : null}
 
@@ -331,7 +252,10 @@ export default function ExerciseDetailScreen() {
             accent
             value={
               personalRecords.bestEstimated1RM?.volume != null
-                ? weightToText(personalRecords.bestEstimated1RM.volume, weightUnit)
+                ? weightToText(
+                    personalRecords.bestEstimated1RM.volume,
+                    weightUnit,
+                  )
                 : "—"
             }
           />
@@ -339,18 +263,20 @@ export default function ExerciseDetailScreen() {
             label="HEAVIEST"
             value={
               personalRecords.heaviestWeight
-                ? weightToText(personalRecords.heaviestWeight.weight, weightUnit)
+                ? weightToText(
+                    personalRecords.heaviestWeight.weight,
+                    weightUnit,
+                  )
                 : "—"
             }
           />
-          <Stat
-            label="MOST REPS"
-            value={
-              personalRecords.mostReps
-                ? String(personalRecords.mostReps.reps)
-                : "—"
-            }
-          />
+          {/* Bodyweight sets only, so it is empty for loaded exercises. */}
+          {personalRecords.mostReps ? (
+            <Stat
+              label="MOST REPS"
+              value={String(personalRecords.mostReps.reps)}
+            />
+          ) : null}
         </View>
       ) : null}
 
@@ -405,6 +331,34 @@ export default function ExerciseDetailScreen() {
                     muscles={item.secondaryMuscles}
                   />
                 </View>
+
+                {/* Only for exercises on the device; the choice changes how
+                    their sets are entered, recorded and charted. */}
+                {localExerciseId ? (
+                  <View className="gap-2.5">
+                    <Text variant="sectionLabel">TRACK AS</Text>
+                    <View className="flex-row flex-wrap gap-2">
+                      {TRACKING_TYPE_OPTIONS.map((option) => (
+                        <ChoiceChip
+                          key={option.value}
+                          label={option.label}
+                          selected={item.trackingType === option.value}
+                          onPress={() => {
+                            if (
+                              isUpdatingTracking ||
+                              item.trackingType === option.value
+                            )
+                              return;
+                            setTrackingType({
+                              id: localExerciseId,
+                              trackingType: option.value,
+                            });
+                          }}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
               </View>
             </TabsContent>
 
@@ -423,7 +377,10 @@ export default function ExerciseDetailScreen() {
                       value={
                         personalRecords.bestSetVolume?.volume != null
                           ? Math.round(
-                              toDisplayWeight(personalRecords.bestSetVolume.volume, weightUnit),
+                              toDisplayWeight(
+                                personalRecords.bestSetVolume.volume,
+                                weightUnit,
+                              ),
                             ).toLocaleString()
                           : "—"
                       }
@@ -433,7 +390,10 @@ export default function ExerciseDetailScreen() {
                       value={
                         personalRecords.bestSessionVolume?.volume != null
                           ? Math.round(
-                              toDisplayWeight(personalRecords.bestSessionVolume.volume, weightUnit),
+                              toDisplayWeight(
+                                personalRecords.bestSessionVolume.volume,
+                                weightUnit,
+                              ),
                             ).toLocaleString()
                           : "—"
                       }
@@ -456,7 +416,7 @@ export default function ExerciseDetailScreen() {
                   <ExerciseProgressChart
                     exerciseId={localExerciseId}
                     weightUnit={weightUnit}
-                    isCardio={isCardioExercise(item.category, item.name)}
+                    isCardio={isDurationTracked(item.trackingType)}
                   />
                 </View>
               ) : (

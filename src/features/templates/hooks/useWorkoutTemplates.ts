@@ -25,7 +25,10 @@ export function useWorkoutTemplates() {
     isLoading: templatesQuery.isLoading,
     error: templatesQuery.error ?? null,
     refetch: templatesQuery.refetch,
+    /** For flows that continue (e.g. navigate) only once the delete landed. */
     deleteWorkoutTemplate: deleteMutation.mutateAsync,
+    /** Fire-and-forget; a failure surfaces through the global mutation toast. */
+    deleteTemplate: deleteMutation.mutate,
     isDeleting: deleteMutation.isPending,
   };
 }

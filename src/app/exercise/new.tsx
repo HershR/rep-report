@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
 
 import { CustomScreen, ScreenHeader } from "@/components/common";
@@ -12,21 +13,34 @@ export default function NewCustomExerciseScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ initialName?: string }>();
   const { createCustomExercise, isCreating } = useFavoriteExercises();
+  /**
+   * Set from the first tap until the screen is replaced: the button is enabled
+   * again as soon as the insert settles, and a second tap during the transition
+   * would create the exercise twice.
+   */
+  const submittingRef = useRef(false);
 
   const onSave = async (value: CustomExerciseFormValues) => {
-    const created = await createCustomExercise({
-      name: value.name,
-      description: value.description.trim() || null,
-      category: value.category,
-      equipment: value.equipment,
-      primaryMuscles: value.primaryMuscles,
-      secondaryMuscles: value.secondaryMuscles,
-    });
-
-    router.replace({
-      pathname: "/exercise/[exerciseId]",
-      params: { exerciseId: created.id, source: "local" },
-    });
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    try {
+      const created = await createCustomExercise({
+        name: value.name,
+        description: value.description.trim() || null,
+        category: value.category,
+        equipment: value.equipment,
+        primaryMuscles: value.primaryMuscles,
+        secondaryMuscles: value.secondaryMuscles,
+        trackingType: value.trackingType,
+      });
+      router.replace({
+        pathname: "/exercise/[exerciseId]",
+        params: { exerciseId: created.id, source: "local" },
+      });
+    } catch {
+      // The global mutation toast reports it; the form stays as typed.
+      submittingRef.current = false;
+    }
   };
 
   return (

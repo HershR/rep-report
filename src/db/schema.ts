@@ -4,6 +4,14 @@ import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-or
 export const EXERCISE_SOURCES = ["wger", "custom"] as const;
 export type ExerciseSource = (typeof EXERCISE_SOURCES)[number];
 
+/**
+ * How sets of an exercise are logged: reps × weight, or duration + distance.
+ * Drives the set inputs, and keeps duration exercises out of strength records
+ * and charts. Derived from the category when an exercise is first stored.
+ */
+export const TRACKING_TYPES = ["weight_reps", "duration_distance"] as const;
+export type TrackingType = (typeof TRACKING_TYPES)[number];
+
 export const SET_TYPES = ["normal", "warmup", "drop", "failure"] as const;
 export type SetType = (typeof SET_TYPES)[number];
 
@@ -41,6 +49,7 @@ export const exercises = sqliteTable(
     imageUrl: text("image_url"),
     isFavorite: integer("is_favorite").notNull().default(0),
     source: text("source", { enum: EXERCISE_SOURCES }).notNull().default("wger"),
+    trackingType: text("tracking_type", { enum: TRACKING_TYPES }).notNull().default("weight_reps"),
     ...timestampColumns,
   },
   (table) => [

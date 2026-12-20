@@ -2,6 +2,7 @@ import { View } from "react-native";
 
 import { DeltaPill } from "@/components/DeltaPill";
 import { Text } from "@/components/ui/text";
+import { useToday } from "@/hooks/useToday";
 import { cn } from "@/lib/utils";
 import {
   WEEKLY_ACTIVITY_HOURS_GOAL,
@@ -19,16 +20,19 @@ function formatHours(hours: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/** Monday-first index of today, matching the query's week bucketing. */
-function todayIndex(): number {
-  return (new Date().getDay() + 6) % 7;
+/** Monday-first index of a day, matching the query's week bucketing. */
+function mondayFirstIndex(day: Date): number {
+  return (day.getDay() + 6) % 7;
 }
 
 export function WeeklyProgressCard() {
   const { sessionCount, previousSessionCount, activitySeconds, dailySeconds } =
     useWeeklyProgress();
   const activityHours = activitySeconds / 3600;
-  const today = todayIndex();
+  // Follows the calendar while the app stays open, rather than the day the
+  // card first rendered.
+  const todayDate = useToday();
+  const today = mondayFirstIndex(todayDate);
   const peak = Math.max(...dailySeconds, 1);
   const timeRatio = Math.min(
     1,

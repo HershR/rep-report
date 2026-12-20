@@ -1,11 +1,15 @@
 import {
+  buildExerciseSearchParams,
   getWgerExerciseById,
   searchWgerExercises,
   WgerOfflineError,
   WgerTimeoutError,
   WgerUnavailableError,
 } from "@/services/wger/client";
-import type { WgerApiListResponse, WgerExerciseInfo } from "@/services/wger/types";
+import type {
+  WgerApiListResponse,
+  WgerExerciseInfo,
+} from "@/services/wger/types";
 
 const EMPTY_PAGE: WgerApiListResponse<WgerExerciseInfo> = {
   count: 0,
@@ -28,7 +32,9 @@ let fetchMock: FetchMock;
 const originalFetch = global.fetch;
 
 beforeEach(() => {
-  fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(async () => jsonResponse(EMPTY_PAGE));
+  fetchMock = jest.fn<Promise<Response>, [string, RequestInit?]>(async () =>
+    jsonResponse(EMPTY_PAGE),
+  );
   global.fetch = fetchMock as unknown as typeof fetch;
 });
 
@@ -46,7 +52,9 @@ describe("searchWgerExercises URL", () => {
   test("defaults to page 1, limit 20, English", async () => {
     await searchWgerExercises({});
     const url = requestedUrl();
-    expect(url.origin + url.pathname).toBe("https://wger.de/api/v2/exerciseinfo/");
+    expect(url.origin + url.pathname).toBe(
+      "https://wger.de/api/v2/exerciseinfo/",
+    );
     expect(Object.fromEntries(url.searchParams)).toEqual({
       offset: "0",
       limit: "20",
@@ -82,20 +90,20 @@ describe("searchWgerExercises URL", () => {
   // keys mean only the last one is applied. `muscles`/`equipment` are many-to-
   // many filters that accept repeated keys, and `equipment__in`/`muscles__in`
   // are not filters WGER's exerciseinfo endpoint understands at all.
-  test.failing("sends multiple categories as one comma-separated category__in (review H1)", async () => {
+  test("sends multiple categories as one comma-separated category__in (review H1)", async () => {
     await searchWgerExercises({ categoryIds: [10, 11] });
     const params = requestedUrl().searchParams;
     expect(params.getAll("category__in")).toEqual(["10,11"]);
   });
 
-  test.failing("sends muscles as repeated `muscles` keys (review H1)", async () => {
+  test("sends muscles as repeated `muscles` keys (review H1)", async () => {
     await searchWgerExercises({ muscleIds: [4, 1] });
     const params = requestedUrl().searchParams;
     expect(params.getAll("muscles")).toEqual(["4", "1"]);
     expect(params.has("muscles__in")).toBe(false);
   });
 
-  test.failing("sends equipment as repeated `equipment` keys (review H1)", async () => {
+  test("sends equipment as repeated `equipment` keys (review H1)", async () => {
     await searchWgerExercises({ equipmentIds: [3, 1] });
     const params = requestedUrl().searchParams;
     expect(params.getAll("equipment")).toEqual(["3", "1"]);
@@ -105,6 +113,51 @@ describe("searchWgerExercises URL", () => {
   test("a single category is sent as category__in", async () => {
     await searchWgerExercises({ categoryIds: [10] });
     expect(requestedUrl().searchParams.getAll("category__in")).toEqual(["10"]);
+  });
+
+  test("combines every filter in one request (review H1)", async () => {
+    await searchWgerExercises({
+      query: "press",
+      categoryIds: [11, 13],
+      muscleIds: [2],
+      equipmentIds: [1, 3],
+    });
+    const params = requestedUrl().searchParams;
+    expect(params.get("name__search")).toBe("press");
+    expect(params.getAll("category__in")).toEqual(["11,13"]);
+    expect(params.getAll("muscles")).toEqual(["2"]);
+    expect(params.getAll("equipment")).toEqual(["1", "3"]);
+    expect(params.has("muscles__in")).toBe(false);
+    expect(params.has("equipment__in")).toBe(false);
+  });
+
+  test("empty filter lists add no params", async () => {
+    await searchWgerExercises({
+      categoryIds: [],
+      muscleIds: [],
+      equipmentIds: [],
+    });
+    const params = requestedUrl().searchParams;
+    expect([...params.keys()].sort()).toEqual([
+      "language__code",
+      "limit",
+      "offset",
+    ]);
+  });
+});
+
+describe("buildExerciseSearchParams", () => {
+  test("is the same query string the client sends", async () => {
+    const request = {
+      query: "row",
+      page: 2,
+      categoryIds: [12],
+      muscleIds: [4, 1],
+    };
+    await searchWgerExercises(request);
+    expect(requestedUrl().search.slice(1)).toBe(
+      buildExerciseSearchParams(request).toString(),
+    );
   });
 });
 
@@ -166,6 +219,25 @@ describe("responses", () => {
     jest.advanceTimersByTime(1);
     expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
     await assertion;
+  });
+
+  test("a caller's abort cancels the request and is not reported as a timeout", async () => {
+    fetchMock.mockImplementationOnce(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const error = new Error("Aborted");
+            error.name = "AbortError";
+            reject(error);
+          });
+        }),
+    );
+    const caller = new AbortController();
+    const result = searchWgerExercises({}, { signal: caller.signal });
+    caller.abort();
+    await expect(result).rejects.toThrow("Aborted");
+    await expect(result).rejects.not.toBeInstanceOf(WgerTimeoutError);
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
   });
 
   test("the timeout is cleared once a response arrives", async () => {

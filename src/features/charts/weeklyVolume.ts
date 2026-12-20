@@ -15,7 +15,9 @@ export type WeeklyVolume = {
   previousTotalKg: number;
 };
 
-const mondayOf = (date: Date) => startOfWeek(date, { weekStartsOn: 1 });
+/** Local midnight of the Monday starting `date`'s week - the app's week. */
+export const mondayOf = (date: Date): Date =>
+  startOfWeek(date, { weekStartsOn: 1 });
 
 /** The earliest instant `bucketByWeek(…, now, weekCount)` reads from. */
 export function weeklyVolumeSince(now: Date, weekCount: number): Date {
@@ -35,9 +37,14 @@ export function bucketByWeek(
   const currentMonday = mondayOf(now);
   const weeks: WeekBucket[] = [];
   for (let back = weekCount - 1; back >= 0; back -= 1) {
-    weeks.push({ weekStart: subWeeks(currentMonday, back).getTime(), volumeKg: 0 });
+    weeks.push({
+      weekStart: subWeeks(currentMonday, back).getTime(),
+      volumeKg: 0,
+    });
   }
-  const indexByStart = new Map(weeks.map((week, index) => [week.weekStart, index] as const));
+  const indexByStart = new Map(
+    weeks.map((week, index) => [week.weekStart, index] as const),
+  );
   const firstRecent = weeks[0].weekStart;
   const firstPrevious = weeklyVolumeSince(now, weekCount).getTime();
 

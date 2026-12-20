@@ -12,7 +12,7 @@ import {
   IBMPlexMono_600SemiBold,
 } from "@expo-google-fonts/ibm-plex-mono";
 import { ThemeProvider } from "@react-navigation/native";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { PortalHost } from "@rn-primitives/portal";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
@@ -26,14 +26,15 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Toaster } from "sonner-native";
 
 import { initializeDatabase } from "@/db/init";
+import { createQueryClient, syncQueryFocusWithAppState } from "@/lib/queryClient";
 import { NAV_THEME, THEME } from "@/lib/theme";
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin";
 import { sqlite } from "@/db/client";
 import { ErrorState } from "@/components/common";
+import { appSettingsQueryOptions } from "@/features/profile/hooks/useAppSettings";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { configureRestTimerNotifications } from "@/features/workouts/restTimer/restTimerNotifications";
 import { isRestHandledInApp } from "@/features/workouts/restTimer/restTimerStore";
-import { WgerUnavailableError } from "@/services/wger/client";
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // already hidden; nothing to do
@@ -142,13 +143,17 @@ function AppNavigator({ onReady }: { onReady: () => void }) {
   // than in an effect, so the guard never lags a render behind.
   if (current !== null && current !== knownHasProfile) setKnownHasProfile(current);
   const hasProfile = current ?? knownHasProfile;
+  // Screens convert units on their first render; with settings still loading
+  // they would use the fallback units. Only pending on first launch: a restore
+  // or wipe refetches settings in place.
+  const settingsPending = useQuery(appSettingsQueryOptions).isPending;
 
-  const settled = hasProfile !== null || Boolean(error);
+  const settled = (hasProfile !== null && !settingsPending) || Boolean(error);
   useEffect(() => {
     if (settled) onReady();
   }, [settled, onReady]);
 
-  if (hasProfile === null) {
+  if (hasProfile === null || settingsPending) {
     return error ? (
       <LaunchError message={error.message} onRetry={() => void refetch()} />
     ) : null;
@@ -188,20 +193,8 @@ function AppNavigator({ onReady }: { onReady: () => void }) {
 }
 
 export default function RootLayout() {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            // When WGER is unreachable a retry fails the same way, only later -
-            // offline used to mean ~7s of spinner before any message.
-            // Everything else keeps the default backoff.
-            retry: (failureCount, error) =>
-              !(error instanceof WgerUnavailableError) && failureCount < 3,
-          },
-        },
-      }),
-  );
+  const [queryClient] = useState(createQueryClient);
+  useEffect(syncQueryFocusWithAppState, []);
   const [fontsLoaded, fontError] = useFonts({
     Archivo_400Regular,
     Archivo_500Medium,

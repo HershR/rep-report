@@ -1,4 +1,5 @@
 import {
+  parseDecimal,
   distanceToText,
   lengthToText,
   resolveDistanceText,
@@ -65,7 +66,7 @@ describe("weight", () => {
 
   // Review M1: many locales type a comma as the decimal separator (and some
   // keyboards only offer a comma); "62,5" is currently rejected as null.
-  test.failing("accepts a comma decimal separator (review M1)", () => {
+  test("accepts a comma decimal separator (review M1)", () => {
     expect(textToMetricWeight("62,5", "kg")).toBe(62.5);
     expect(resolveWeightText("62,5", "kg")).toBe(62.5);
   });
@@ -108,7 +109,7 @@ describe("height and length", () => {
 
   // Review L1: 182.8 cm is 71.97 in; the inches round up to 12.0 after the
   // feet were floored, giving "5 ft 12 in" instead of carrying into the feet.
-  test.failing("carries rounded-up inches into the feet (review L1)", () => {
+  test("carries rounded-up inches into the feet (review L1)", () => {
     expect(toDisplayHeightCm(182.8, "in")).toBe("6 ft 0 in");
   });
 
@@ -126,4 +127,24 @@ describe("height and length", () => {
     expect(textToMetricLength(lengthToText(80, "in"), "in")).not.toBe(80);
     expect(resolveLengthText("31.5", "in", [80])).toBe(80);
   });
+});
+
+describe("parseDecimal (review M1)", () => {
+  test.each([
+    ["12", 12],
+    [" 12.5 ", 12.5],
+    ["62,5", 62.5],
+    [".5", 0.5],
+    ["12.", 12],
+    ["0", 0],
+  ])("%p parses to %p", (text, expected) => {
+    expect(parseDecimal(text)).toBe(expected);
+  });
+
+  test.each(["", "  ", "-5", "1e3", "0x10", "Infinity", "1.2.3", "1,2,3", "12 kg", ".", ","])(
+    "%p is rejected",
+    (text) => {
+      expect(parseDecimal(text)).toBeNull();
+    },
+  );
 });

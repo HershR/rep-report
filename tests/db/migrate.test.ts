@@ -94,6 +94,7 @@ describe("readMigrations", () => {
       "0001_silky_jack_power",
       "0002_sleepy_inhumans",
       "0003_cool_malcolm_colcord",
+      "0004_many_warbird",
     ]);
     // Strictly increasing `when`, or the "newer than last applied" filter skips some.
     const millis = migrations.map((m) => m.folderMillis);
@@ -187,7 +188,7 @@ describe("runMigrations", () => {
       [T, T, T, T, T, T, T, T, T],
     );
 
-    expect(runMigrations(executor, migrations)).toEqual([migrations[3].tag]);
+    expect(runMigrations(executor, migrations)).toEqual(migrations.slice(3).map((m) => m.tag));
 
     // 0003 keeps only the newest active session; the stranded one goes with its children.
     expect(ids(executor, "workout_sessions")).toEqual(["s-done", "s-new-active"]);
@@ -336,8 +337,8 @@ DELETE FROM \`workout_sessions\` WHERE \`status\` = 'completed';`,
       [T, T],
     );
 
-    expect(runMigrations(executor, migrations)).toEqual([migrations[3].tag]);
-    expect(getLastAppliedMigrationMillis(executor)).toBe(migrations[3].folderMillis);
+    expect(runMigrations(executor, migrations)).toEqual(migrations.slice(3).map((m) => m.tag));
+    expect(getLastAppliedMigrationMillis(executor)).toBe(migrations[migrations.length - 1].folderMillis);
     expect(foreignKeysEnabled(executor)).toBe(1);
   });
 

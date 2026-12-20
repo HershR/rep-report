@@ -1,5 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm, type FieldErrors } from "react-hook-form";
+import {
+  Controller,
+  useForm,
+  useWatch,
+  type FieldErrors,
+} from "react-hook-form";
 import { View } from "react-native";
 import { z } from "zod";
 
@@ -9,6 +14,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
+import { TRACKING_TYPES, type TrackingType } from "@/db/schema";
+import {
+  isDurationTracked,
+  resolveTrackingType,
+  TRACKING_TYPE_OPTIONS,
+} from "@/features/exercises/tracking";
 import {
   wgerCategories,
   wgerEquipment,
@@ -22,7 +33,9 @@ const EQUIPMENT_OPTIONS = Object.values(wgerEquipment).sort((a, b) =>
   a.localeCompare(b),
 );
 const MUSCLE_OPTIONS = Array.from(
-  new Set(wgerMuscles.map((muscle) => muscle.name_en || muscle.name).filter(Boolean)),
+  new Set(
+    wgerMuscles.map((muscle) => muscle.name_en || muscle.name).filter(Boolean),
+  ),
 ).sort((a, b) => a.localeCompare(b));
 
 const customExerciseFormSchema = z.object({
@@ -32,9 +45,16 @@ const customExerciseFormSchema = z.object({
   equipment: z.array(z.string()),
   primaryMuscles: z.array(z.string()),
   secondaryMuscles: z.array(z.string()),
+  /** The user's explicit pick; null follows the category. */
+  trackingType: z.enum(TRACKING_TYPES).nullable(),
 });
 
-export type CustomExerciseFormValues = z.infer<typeof customExerciseFormSchema>;
+type CustomExerciseFormFields = z.infer<typeof customExerciseFormSchema>;
+
+export type CustomExerciseFormValues = Omit<
+  CustomExerciseFormFields,
+  "trackingType"
+> & { trackingType: TrackingType };
 
 type CustomExerciseFormProps = {
   initialName?: string;
@@ -42,7 +62,9 @@ type CustomExerciseFormProps = {
   onSave: (value: CustomExerciseFormValues) => void;
 };
 
-function getErrorMessage(errors: FieldErrors<CustomExerciseFormValues>): string | null {
+function getErrorMessage(
+  errors: FieldErrors<CustomExerciseFormFields>,
+): string | null {
   return errors.name?.message ?? errors.category?.message ?? null;
 }
 
@@ -55,7 +77,7 @@ export function CustomExerciseForm({
     control,
     handleSubmit,
     formState: { errors },
-  } = useForm<CustomExerciseFormValues>({
+  } = useForm<CustomExerciseFormFields>({
     resolver: zodResolver(customExerciseFormSchema),
     defaultValues: {
       name: initialName ?? "",
@@ -64,10 +86,23 @@ export function CustomExerciseForm({
       equipment: [],
       primaryMuscles: [],
       secondaryMuscles: [],
+      trackingType: null,
     },
   });
+  const category = useWatch({ control, name: "category" });
+  const explicitTrackingType = useWatch({ control, name: "trackingType" });
+  const trackingTypeHint = isDurationTracked(
+    resolveTrackingType(category, explicitTrackingType),
+  )
+    ? "Sets are logged as time and distance."
+    : "Sets are logged as reps and weight.";
 
-  const onSubmit = handleSubmit((value) => onSave(value));
+  const onSubmit = handleSubmit((value) =>
+    onSave({
+      ...value,
+      trackingType: resolveTrackingType(value.category, value.trackingType),
+    }),
+  );
   const errorMessage = getErrorMessage(errors);
 
   return (
@@ -78,7 +113,11 @@ export function CustomExerciseForm({
           control={control}
           name="name"
           render={({ field: { value, onChange } }) => (
-            <Input value={value} onChangeText={onChange} placeholder="Exercise name" />
+            <Input
+              value={value}
+              onChangeText={onChange}
+              placeholder="Exercise name"
+            />
           )}
         />
       </View>
@@ -116,6 +155,32 @@ export function CustomExerciseForm({
             </View>
           )}
         />
+      </View>
+
+      <View className="gap-2">
+        <Label>Track as</Label>
+        <Controller
+          control={control}
+          name="trackingType"
+          render={({ field: { value, onChange } }) => {
+            const current = resolveTrackingType(category, value);
+            return (
+              <View className="flex-row flex-wrap gap-2">
+                {TRACKING_TYPE_OPTIONS.map((option) => (
+                  <ChoiceChip
+                    key={option.value}
+                    label={option.label}
+                    selected={current === option.value}
+                    onPress={() => onChange(option.value)}
+                  />
+                ))}
+              </View>
+            );
+          }}
+        />
+        <Text variant="body" className="text-text-3 text-sm">
+          {trackingTypeHint}
+        </Text>
       </View>
 
       <View className="gap-2">
@@ -196,7 +261,9 @@ export function CustomExerciseForm({
         />
       </View>
 
-      {errorMessage ? <Text className="text-destructive text-sm">{errorMessage}</Text> : null}
+      {errorMessage ? (
+        <Text className="text-destructive text-sm">{errorMessage}</Text>
+      ) : null}
 
       <Button loading={isSaving} onPress={() => void onSubmit()}>
         <Text>Create exercise</Text>

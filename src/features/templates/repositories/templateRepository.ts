@@ -8,6 +8,7 @@ import {
   workoutTemplateExercises,
   workoutTemplates,
 } from "@/db/schema";
+import { mapRowToExercise } from "@/features/exercises/repositories/exerciseRepository";
 import type {
   WorkoutTemplate,
   WorkoutTemplateDraft,
@@ -15,17 +16,9 @@ import type {
   WorkoutTemplateSet,
 } from "@/features/templates/types";
 
-function parseJsonArray(value: string | null): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-async function hydrateTemplate(templateId: string): Promise<WorkoutTemplate | null> {
+async function hydrateTemplate(
+  templateId: string,
+): Promise<WorkoutTemplate | null> {
   const [template] = await db
     .select()
     .from(workoutTemplates)
@@ -78,21 +71,7 @@ async function hydrateTemplate(templateId: string): Promise<WorkoutTemplate | nu
       if (!exercise) return null;
       return {
         ...templateExercise,
-        exercise: {
-          id: exercise.id,
-          wgerExerciseId: exercise.wgerExerciseId,
-          name: exercise.name,
-          description: exercise.description,
-          category: exercise.category,
-          equipment: parseJsonArray(exercise.equipment),
-          primaryMuscles: parseJsonArray(exercise.primaryMuscles),
-          secondaryMuscles: parseJsonArray(exercise.secondaryMuscles),
-          imageUrl: exercise.imageUrl,
-          source: exercise.source,
-          isFavorite: exercise.isFavorite === 1,
-          createdAt: exercise.createdAt,
-          updatedAt: exercise.updatedAt,
-        },
+        exercise: mapRowToExercise(exercise),
         sets: setsByTemplateExercise.get(templateExercise.id) ?? [],
       };
     })
@@ -104,14 +83,23 @@ async function hydrateTemplate(templateId: string): Promise<WorkoutTemplate | nu
   };
 }
 
-export async function getWorkoutTemplateById(id: string): Promise<WorkoutTemplate | null> {
+export async function getWorkoutTemplateById(
+  id: string,
+): Promise<WorkoutTemplate | null> {
   return hydrateTemplate(id);
 }
 
 export async function getWorkoutTemplates(): Promise<WorkoutTemplate[]> {
-  const rows = await db.select().from(workoutTemplates).orderBy(asc(workoutTemplates.name));
-  const templates = await Promise.all(rows.map((row) => hydrateTemplate(row.id)));
-  return templates.filter((template): template is WorkoutTemplate => Boolean(template));
+  const rows = await db
+    .select()
+    .from(workoutTemplates)
+    .orderBy(asc(workoutTemplates.name));
+  const templates = await Promise.all(
+    rows.map((row) => hydrateTemplate(row.id)),
+  );
+  return templates.filter((template): template is WorkoutTemplate =>
+    Boolean(template),
+  );
 }
 
 export async function deleteWorkoutTemplate(id: string): Promise<void> {
@@ -162,13 +150,16 @@ export async function saveWorkoutTemplate(
             ),
           )
       : [];
-  const exerciseById = new Map(existingExercises.map((row) => [row.id, row] as const));
+  const exerciseById = new Map(
+    existingExercises.map((row) => [row.id, row] as const),
+  );
   const setById = new Map(existingSets.map((row) => [row.id, row] as const));
 
   const exerciseRows: (typeof workoutTemplateExercises.$inferInsert)[] = [];
   const setRows: (typeof workoutTemplateSets.$inferInsert)[] = [];
   for (const [exerciseIndex, exercise] of draft.exercises.entries()) {
-    const kept = exercise.id !== null ? exerciseById.get(exercise.id) : undefined;
+    const kept =
+      exercise.id !== null ? exerciseById.get(exercise.id) : undefined;
     const exerciseRowId = kept?.id ?? createUuid();
     exerciseRows.push({
       id: exerciseRowId,

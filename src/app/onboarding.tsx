@@ -14,6 +14,7 @@ import { Text } from "@/components/ui/text";
 import { restoreErrorDescription } from "@/features/backup/errors";
 import { useDataManagement } from "@/features/backup/hooks/useDataManagement";
 import { useProfile } from "@/features/profile/hooks/useProfile";
+import { formatDateOfBirth } from "@/features/profile/utils/dateOfBirth";
 
 export default function OnboardingScreen() {
   const { saveProfile, isSaving } = useProfile();
@@ -42,7 +43,7 @@ export default function OnboardingScreen() {
     }
     await saveProfile({
       displayName: displayName.trim(),
-      dateOfBirth: dateOfBirth ? dateOfBirth.toISOString() : null,
+      dateOfBirth: dateOfBirth ? formatDateOfBirth(dateOfBirth) : null,
     });
     // No navigation: the saved profile flips the root guard, which removes
     // this screen and lands on Home.
@@ -57,7 +58,9 @@ export default function OnboardingScreen() {
       // The restored profile flips the root guard to the main app.
       toast.success("Backup restored");
     } catch (error) {
-      toast.error("Restore failed", { description: restoreErrorDescription(error) });
+      toast.error("Restore failed", {
+        description: restoreErrorDescription(error),
+      });
     }
   };
 
@@ -85,14 +88,18 @@ export default function OnboardingScreen() {
             autoFocus
           />
           {nameError ? (
-            <Text className="text-destructive text-sm">Enter your name to continue.</Text>
+            <Text className="text-destructive text-sm">
+              Enter your name to continue.
+            </Text>
           ) : null}
         </View>
 
         <View className="gap-2">
           <Label>Date of birth (optional)</Label>
           <Button variant="outline" onPress={() => setShowDobPicker(true)}>
-            <Text>{dateOfBirth ? format(dateOfBirth, "PPP") : "Set date of birth"}</Text>
+            <Text>
+              {dateOfBirth ? format(dateOfBirth, "PPP") : "Set date of birth"}
+            </Text>
           </Button>
           {showDobPicker ? (
             <DateTimePicker
@@ -104,7 +111,12 @@ export default function OnboardingScreen() {
         </View>
       </View>
 
-      <Button size="lg" className="mt-10" loading={isSaving} onPress={() => void onGetStarted()}>
+      <Button
+        size="lg"
+        className="mt-10"
+        loading={isSaving}
+        onPress={() => void onGetStarted()}
+      >
         <Text>Get started</Text>
       </Button>
       <Button
