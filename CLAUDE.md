@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Rep Report — a local-first Expo/React Native workout tracking app for beginners (think Strong, but simpler). All persistent data lives in on-device SQLite via Drizzle ORM; there is no backend and no cloud sync. See `DESIGN.MD` for the full product spec and `TODO.md` for an audit of MVP gaps (many already closed — check the `✅ Done` markers before assuming something is missing).
+Rep Report — a local-first Expo/React Native workout tracking app for beginners (think Strong, but simpler). All persistent data lives in on-device SQLite via Drizzle ORM; there is no backend and no cloud sync. See `DESIGN.MD` for the full product spec.
 
 ## Commands
 
