@@ -1,7 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import {
-  BellRing,
   Check,
   ChevronLeft,
   MoreHorizontal,
@@ -94,13 +93,7 @@ export default function ActiveWorkoutScreen() {
   }>();
   const colors = THEME;
   const { weightUnit, restTimerEnabled, restTimerDefaultSeconds } = useAppSettings();
-  const rest = useRestTimer(() => {
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    toast("Rest complete", {
-      icon: <Icon as={BellRing} size={18} color={colors.primary} />,
-      duration: 2500,
-    });
-  });
+  const rest = useRestTimer();
   const [showAddExerciseSheet, setShowAddExerciseSheet] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
@@ -386,6 +379,9 @@ export default function ActiveWorkoutScreen() {
     isEndingRef.current = true;
     cancelPendingSetUpdates();
     await cancelWorkout(workout.id);
+    // The rest timer outlives this screen; don't let it alert for a workout
+    // that no longer exists.
+    rest.skipRest();
     dismiss();
   };
 
@@ -398,6 +394,7 @@ export default function ActiveWorkoutScreen() {
     if (isEndingRef.current) return;
     isEndingRef.current = true;
     const outcome = await finishWorkout({ sessionId: workout.id, discardUnlogged });
+    rest.skipRest();
     if (outcome === "discarded") {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       toast("Empty workout discarded", { duration: 2500 });

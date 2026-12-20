@@ -9,6 +9,7 @@ import {
   useElapsedSeconds,
 } from "@/features/workouts/hooks/useElapsedSeconds";
 import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
+import { useRestTimer } from "@/features/workouts/hooks/useRestTimer";
 
 /**
  * Collapsed representation of an in-progress workout, pinned just above the
@@ -20,8 +21,14 @@ export function MiniWorkoutBar() {
   const router = useRouter();
   const { activeWorkout } = useActiveWorkout();
   const elapsed = useElapsedSeconds(activeWorkout?.startedAt);
+  const rest = useRestTimer();
 
   if (!activeWorkout || activeWorkout.status !== "active") return null;
+
+  // A rest is the more urgent number while it runs; "01:05", not "00:01:05".
+  const status = rest.isResting
+    ? `RESTING · ${formatElapsed(rest.remainingSeconds).replace(/^00:/, "")}`
+    : `IN PROGRESS · ${formatElapsed(elapsed)}`;
 
   return (
     <Pressable
@@ -41,7 +48,7 @@ export function MiniWorkoutBar() {
             {activeWorkout.name}
           </Text>
           <Text variant="meta" className="text-primary">
-            {`IN PROGRESS · ${formatElapsed(elapsed)}`}
+            {status}
           </Text>
         </View>
         <Icon as={ChevronUp} className="text-text-3" size={20} />

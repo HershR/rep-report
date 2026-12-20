@@ -23,6 +23,7 @@ import {
   type ExportDestination,
 } from "@/features/backup/hooks/useDataManagement";
 import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { skipRest } from "@/features/workouts/restTimer/restTimerStore";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -132,6 +133,8 @@ export default function SettingsScreen() {
     try {
       const outcome = await restoreData();
       if (outcome === "cancelled") return;
+      // The workout a running rest belonged to was just replaced.
+      skipRest();
       toast.success("Backup restored");
       // Re-run the launch routing: the restored data decides between
       // onboarding and home.
@@ -151,6 +154,7 @@ export default function SettingsScreen() {
   const onDeleteAll = async () => {
     try {
       await deleteAllData();
+      skipRest();
       toast("All data deleted");
       router.replace("/onboarding" as Href);
     } catch (error) {

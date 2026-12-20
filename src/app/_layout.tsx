@@ -30,6 +30,8 @@ import { NAV_THEME, THEME } from "@/lib/theme";
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin";
 import { sqlite } from "@/db/client";
 import { ErrorState } from "@/components/common";
+import { configureRestTimerNotifications } from "@/features/workouts/restTimer/restTimerNotifications";
+import { isRestHandledInApp } from "@/features/workouts/restTimer/restTimerStore";
 import { WgerUnavailableError } from "@/services/wger/client";
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -101,6 +103,14 @@ export default function RootLayout() {
     });
   }, []);
   useDrizzleStudio(sqlite);
+
+  // Before any rest can end: decides whether a rest notification that arrives
+  // while the app is open is shown or left to the in-app toast.
+  useEffect(() => {
+    configureRestTimerNotifications(isRestHandledInApp).catch((error) => {
+      console.warn("Rest timer notifications unavailable", error);
+    });
+  }, []);
 
   // Hold the splash until the faces are ready, so text never paints in the
   // fallback and reflows. A font error still releases it - shipping the
