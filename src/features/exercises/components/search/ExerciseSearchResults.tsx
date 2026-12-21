@@ -78,7 +78,9 @@ export function ExerciseSearchResults({
       />
     );
   }
-  if (items.length === 0) {
+  // A page can come back empty and still have a next one: results with no
+  // English name are dropped. Only an empty last page means "no results".
+  if (items.length === 0 && (isPlaceholderData || !hasNextPage)) {
     // Empty results from the previous search say nothing about this one.
     return isPlaceholderData ? (
       <LoadingState className="mt-4" />

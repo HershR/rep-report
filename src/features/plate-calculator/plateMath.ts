@@ -1,37 +1,33 @@
 export type PlateGroup = { size: number; count: number };
 
-export type PlateLoadout = {
-  /** Plates for one side of the bar, heaviest → lightest. */
-  perSide: PlateGroup[];
-  /** Weight actually loadable (bar + 2 × Σ plates), in display units. */
+/** What a loaded bar comes to, measured against the typed target. */
+export type LoadoutStatus = {
+  /** Weight actually loaded (bar + 2 × Σ plates), in display units. */
   loadedTotal: number;
-  /** target − loadedTotal; > 0 means the plate set couldn't fully reach the target. */
+  /** target − loadedTotal; > 0 means the plates fall short of the target. */
   remainder: number;
   /** True when the target is below the bar's own weight. */
   belowBar: boolean;
 };
 
-/**
- * Greedily fits standard plates onto one side of a bar to reach a target weight.
- *
+/*
  * All arithmetic is done in integer hundredths (×100) to avoid float drift on
- * standard plate sizes (e.g. 82.5 − 20 = 62.5 → 31.25/side → 25 + 5 + 1.25 lands
- * exactly). Inputs/outputs are in the user's display unit (kg or lb).
+ * standard plate sizes (e.g. 82.5 − 20 = 62.5 → 31.25/side → 25 + 5 + 1.25
+ * lands exactly). Inputs and outputs are in the user's display unit (kg or lb).
  */
-export function computePlateLoadout(
+const toCents = (value: number) => Math.round(value * 100);
+
+/**
+ * Greedily fits standard plates onto one side of a bar to reach a target
+ * weight: plates for one side, heaviest → lightest. Empty for no target, or a
+ * target the bar alone already exceeds.
+ */
+export function fitPlatesPerSide(
   target: number,
   bar: number,
   plateSizes: number[],
-): PlateLoadout {
-  if (!Number.isFinite(target) || target <= 0) {
-    return { perSide: [], loadedTotal: bar, remainder: 0, belowBar: false };
-  }
-
-  if (target < bar) {
-    return { perSide: [], loadedTotal: bar, remainder: 0, belowBar: true };
-  }
-
-  const toCents = (value: number) => Math.round(value * 100);
+): PlateGroup[] {
+  if (!Number.isFinite(target) || target <= 0 || target < bar) return [];
 
   // Weight to distribute across both sides, then per side, in cents.
   let perSideRemainingCents = Math.round(toCents(target - bar) / 2);
@@ -47,25 +43,36 @@ export function computePlateLoadout(
     }
   }
 
-  const loadedPerSideCents =
-    Math.round(toCents(target - bar) / 2) - perSideRemainingCents;
-  const loadedTotal = bar + (loadedPerSideCents * 2) / 100;
-  const remainder = Number((target - loadedTotal).toFixed(2));
-
-  return { perSide, loadedTotal, remainder, belowBar: false };
+  return perSide;
 }
 
-/**
- * Reverse of the greedy fit: total weight of a bar loaded with the given
- * per-side plate groups (bar + 2 × Σ size×count). Cents-safe like above.
- */
+/** Total weight of a bar loaded with the given per-side plates (bar + 2 × Σ size×count). */
 export function loadedTotalFromCounts(
   perSide: PlateGroup[],
   bar: number,
 ): number {
   const perSideCents = perSide.reduce(
-    (sum, group) => sum + Math.round(group.size * 100) * group.count,
+    (sum, group) => sum + toCents(group.size) * group.count,
     0,
   );
-  return (Math.round(bar * 100) + perSideCents * 2) / 100;
+  return (toCents(bar) + perSideCents * 2) / 100;
+}
+
+/**
+ * The loaded bar against the typed target (`null` when nothing usable is
+ * typed). The plates may have been fitted or added by hand, so this is always
+ * measured from what is on the bar.
+ */
+export function loadoutStatus(
+  target: number | null,
+  bar: number,
+  perSide: PlateGroup[],
+): LoadoutStatus {
+  const loadedTotal = loadedTotalFromCounts(perSide, bar);
+  const belowBar = target !== null && target < bar;
+  const remainder =
+    target !== null && !belowBar
+      ? Number((target - loadedTotal).toFixed(2))
+      : 0;
+  return { loadedTotal, remainder, belowBar };
 }

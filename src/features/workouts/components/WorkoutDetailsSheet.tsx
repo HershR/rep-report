@@ -79,9 +79,9 @@ export function WorkoutDetailsSheet({
       return minutes === null ? snapshot : Math.round(minutes);
     },
     formatText: (text) => text.replace(/\D/g, "").slice(0, 4),
-    // Closing the sheet doesn't blur the field (number-pad has no return
-    // key), so the end-edit event may never come. It only edits the draft.
-    commitWhileTyping: true,
+    // Commits while typing: closing the sheet doesn't blur the field
+    // (number-pad has no return key), so the end-edit event may never come.
+    // It only edits the draft.
     onCommit: (minutes) => {
       if (minutes !== null) onChangeTotalMinutes(minutes);
     },

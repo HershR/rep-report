@@ -6,13 +6,10 @@ import {
   getWorkoutTemplateById,
   saveWorkoutTemplate,
 } from "@/features/templates/repositories/templateRepository";
-import {
-  templateDraftFromEditor,
-  type TemplateEditorValue,
-} from "@/features/templates/utils/templateEditorForm";
+import type { WorkoutTemplateDraft } from "@/features/templates/types";
 
 /**
- * One template for the editor. `saveWorkoutTemplate` takes the submitted form
+ * One template for the editor. `saveWorkoutTemplate` takes the editor's draft
  * and resolves to the saved id; with no template id it creates one.
  */
 export function useWorkoutTemplate(templateId?: string) {
@@ -25,8 +22,8 @@ export function useWorkoutTemplate(templateId?: string) {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (value: TemplateEditorValue) =>
-      saveWorkoutTemplate(templateId ?? null, templateDraftFromEditor(value)),
+    mutationFn: (draft: WorkoutTemplateDraft) =>
+      saveWorkoutTemplate(templateId ?? null, draft),
     onSuccess: (savedId) =>
       invalidateTemplateQueries(queryClient, {
         templateId: savedId,

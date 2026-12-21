@@ -1,8 +1,15 @@
-import { addDays, setHours, setMinutes, setSeconds, startOfWeek, subWeeks } from "date-fns";
+import {
+  addDays,
+  setHours,
+  setMinutes,
+  setSeconds,
+  startOfWeek,
+  subWeeks,
+} from "date-fns";
 
 import type { SetType } from "@/db/schema";
 import type { DemoExerciseKey } from "@/db/devSeed/exercises";
-import { toMetricHeight, toMetricWeight } from "@/lib/units";
+import { toMetricLength, toMetricWeight } from "@/lib/units";
 
 /**
  * Builds the entire demo dataset as plain data — no database access, no
@@ -54,20 +61,119 @@ type ProgressionSpec = {
 };
 
 const UPPER_BODY: ProgressionSpec[] = [
-  { key: "benchPress", startLb: 135, weeklyGainLb: 5, incrementLb: 5, workingSets: 4, repRange: [6, 8], warmupSets: 1, restSeconds: 150 },
-  { key: "inclineBenchPress", startLb: 95, weeklyGainLb: 5, incrementLb: 5, workingSets: 3, repRange: [8, 10], warmupSets: 0, restSeconds: 120 },
-  { key: "shoulderPress", startLb: 75, weeklyGainLb: 2.5, incrementLb: 5, workingSets: 3, repRange: [8, 10], warmupSets: 0, restSeconds: 120 },
-  { key: "latPulldown", startLb: 100, weeklyGainLb: 5, incrementLb: 10, workingSets: 3, repRange: [8, 12], warmupSets: 0, restSeconds: 105 },
-  { key: "barbellCurl", startLb: 50, weeklyGainLb: 2.5, incrementLb: 5, workingSets: 3, repRange: [10, 12], warmupSets: 0, restSeconds: 90 },
-  { key: "tricepsPushdown", startLb: 40, weeklyGainLb: 2.5, incrementLb: 5, workingSets: 3, repRange: [10, 12], warmupSets: 0, restSeconds: 90 },
+  {
+    key: "benchPress",
+    startLb: 135,
+    weeklyGainLb: 5,
+    incrementLb: 5,
+    workingSets: 4,
+    repRange: [6, 8],
+    warmupSets: 1,
+    restSeconds: 150,
+  },
+  {
+    key: "inclineBenchPress",
+    startLb: 95,
+    weeklyGainLb: 5,
+    incrementLb: 5,
+    workingSets: 3,
+    repRange: [8, 10],
+    warmupSets: 0,
+    restSeconds: 120,
+  },
+  {
+    key: "shoulderPress",
+    startLb: 75,
+    weeklyGainLb: 2.5,
+    incrementLb: 5,
+    workingSets: 3,
+    repRange: [8, 10],
+    warmupSets: 0,
+    restSeconds: 120,
+  },
+  {
+    key: "latPulldown",
+    startLb: 100,
+    weeklyGainLb: 5,
+    incrementLb: 10,
+    workingSets: 3,
+    repRange: [8, 12],
+    warmupSets: 0,
+    restSeconds: 105,
+  },
+  {
+    key: "barbellCurl",
+    startLb: 50,
+    weeklyGainLb: 2.5,
+    incrementLb: 5,
+    workingSets: 3,
+    repRange: [10, 12],
+    warmupSets: 0,
+    restSeconds: 90,
+  },
+  {
+    key: "tricepsPushdown",
+    startLb: 40,
+    weeklyGainLb: 2.5,
+    incrementLb: 5,
+    workingSets: 3,
+    repRange: [10, 12],
+    warmupSets: 0,
+    restSeconds: 90,
+  },
 ];
 
 const LOWER_BODY: ProgressionSpec[] = [
-  { key: "squat", startLb: 185, weeklyGainLb: 10, incrementLb: 5, workingSets: 4, repRange: [5, 8], warmupSets: 1, restSeconds: 180 },
-  { key: "deadlift", startLb: 225, weeklyGainLb: 10, incrementLb: 5, workingSets: 3, repRange: [5, 5], warmupSets: 1, restSeconds: 210 },
-  { key: "legPress", startLb: 270, weeklyGainLb: 10, incrementLb: 10, workingSets: 3, repRange: [10, 12], warmupSets: 0, restSeconds: 120 },
-  { key: "legCurl", startLb: 70, weeklyGainLb: 5, incrementLb: 10, workingSets: 3, repRange: [10, 12], warmupSets: 0, restSeconds: 90 },
-  { key: "calfRaise", startLb: 90, weeklyGainLb: 5, incrementLb: 5, workingSets: 4, repRange: [12, 15], warmupSets: 0, restSeconds: 75 },
+  {
+    key: "squat",
+    startLb: 185,
+    weeklyGainLb: 10,
+    incrementLb: 5,
+    workingSets: 4,
+    repRange: [5, 8],
+    warmupSets: 1,
+    restSeconds: 180,
+  },
+  {
+    key: "deadlift",
+    startLb: 225,
+    weeklyGainLb: 10,
+    incrementLb: 5,
+    workingSets: 3,
+    repRange: [5, 5],
+    warmupSets: 1,
+    restSeconds: 210,
+  },
+  {
+    key: "legPress",
+    startLb: 270,
+    weeklyGainLb: 10,
+    incrementLb: 10,
+    workingSets: 3,
+    repRange: [10, 12],
+    warmupSets: 0,
+    restSeconds: 120,
+  },
+  {
+    key: "legCurl",
+    startLb: 70,
+    weeklyGainLb: 5,
+    incrementLb: 10,
+    workingSets: 3,
+    repRange: [10, 12],
+    warmupSets: 0,
+    restSeconds: 90,
+  },
+  {
+    key: "calfRaise",
+    startLb: 90,
+    weeklyGainLb: 5,
+    incrementLb: 5,
+    workingSets: 4,
+    repRange: [12, 15],
+    warmupSets: 0,
+    restSeconds: 75,
+  },
 ];
 
 type WeekKind = "build" | "deload" | "off" | "peak";
@@ -100,8 +206,18 @@ const DAY_PATTERNS: Record<number, number[]> = {
 };
 
 const TEMPLATES = [
-  { id: "demo-tpl-upper", name: "Upper Body", description: "Push, pull and arms.", specs: UPPER_BODY },
-  { id: "demo-tpl-lower", name: "Lower Body", description: "Squat, hinge and accessories.", specs: LOWER_BODY },
+  {
+    id: "demo-tpl-upper",
+    name: "Upper Body",
+    description: "Push, pull and arms.",
+    specs: UPPER_BODY,
+  },
+  {
+    id: "demo-tpl-lower",
+    name: "Lower Body",
+    description: "Squat, hinge and accessories.",
+    specs: LOWER_BODY,
+  },
 ] as const;
 
 /** Body weight in lb, one reading per week. Dips with the deload. */
@@ -184,7 +300,8 @@ function workingWeightLb(
   kind: WeekKind,
   isBadSession: boolean,
 ): number {
-  const base = spec.startLb + spec.weeklyGainLb * productiveWeeksBefore(weekIndex);
+  const base =
+    spec.startLb + spec.weeklyGainLb * productiveWeeksBefore(weekIndex);
   const adjusted =
     base * KIND_MULTIPLIER[kind] - (isBadSession ? spec.incrementLb : 0);
   return Math.max(spec.incrementLb, snap(adjusted, spec.incrementLb));
@@ -261,7 +378,10 @@ function buildSessions(now: Date, rng: () => number): DemoSessionPlan[] {
     const monday = subWeeks(currentMonday, WEEK_PLAN.length - 1 - weekIndex);
 
     DAY_PATTERNS[week.sessions].forEach((isoWeekday, indexInWeek) => {
-      const completedAt = sessionTime(addDays(monday, isoWeekday - 1), indexInWeek);
+      const completedAt = sessionTime(
+        addDays(monday, isoWeekday - 1),
+        indexInWeek,
+      );
       // The last week is the current one, so its later days may not have
       // happened yet. Leaving them out is what makes this week look partial.
       if (completedAt > now) return;
@@ -273,7 +393,12 @@ function buildSessions(now: Date, rng: () => number): DemoSessionPlan[] {
 
       const exercises = template.specs.map((spec, exerciseIndex) => {
         const exerciseId = `${sessionId}-ex-${exerciseIndex}`;
-        const weightLb = workingWeightLb(spec, weekIndex, week.kind, isBadSession);
+        const weightLb = workingWeightLb(
+          spec,
+          weekIndex,
+          week.kind,
+          isBadSession,
+        );
         const sets: DemoSetPlan[] = [];
 
         for (let index = 0; index < spec.warmupSets; index += 1) {
@@ -281,7 +406,10 @@ function buildSessions(now: Date, rng: () => number): DemoSessionPlan[] {
             id: `${exerciseId}-set-${sets.length}`,
             orderIndex: sets.length,
             reps: 10,
-            weightKg: toMetricWeight(snap(weightLb * 0.55, spec.incrementLb), "lb"),
+            weightKg: toMetricWeight(
+              snap(weightLb * 0.55, spec.incrementLb),
+              "lb",
+            ),
             setType: "warmup",
           });
         }
@@ -298,7 +426,12 @@ function buildSessions(now: Date, rng: () => number): DemoSessionPlan[] {
         }
 
         restTotal += sets.length * spec.restSeconds;
-        return { id: exerciseId, key: spec.key, orderIndex: exerciseIndex, sets };
+        return {
+          id: exerciseId,
+          key: spec.key,
+          orderIndex: exerciseIndex,
+          sets,
+        };
       });
 
       const durationSeconds = Math.max(
@@ -310,7 +443,9 @@ function buildSessions(now: Date, rng: () => number): DemoSessionPlan[] {
         id: sessionId,
         templateId: template.id,
         name: template.name,
-        startedAt: new Date(completedAt.getTime() - durationSeconds * 1000).toISOString(),
+        startedAt: new Date(
+          completedAt.getTime() - durationSeconds * 1000,
+        ).toISOString(),
         completedAt: completedAt.toISOString(),
         durationSeconds,
         exercises,
@@ -353,7 +488,7 @@ function buildMeasurements(now: Date): DemoMeasurementPlan[] {
     measurements.push({
       id: `demo-height-${pad(index)}`,
       measurementType: "height",
-      value: toMetricHeight(HEIGHT_IN, "in"),
+      value: toMetricLength(HEIGHT_IN, "in"),
       measuredAt: morningOfWeek(weekIndex).toISOString(),
     });
   });

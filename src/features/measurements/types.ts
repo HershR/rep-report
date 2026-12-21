@@ -1,7 +1,6 @@
 import { MEASUREMENT_TYPES, type MeasurementType } from "@/db/schema";
 
 /** Defined with the table, which checks it. */
-export const SUPPORTED_MEASUREMENT_TYPES = MEASUREMENT_TYPES;
 export type SupportedMeasurementType = MeasurementType;
 
 /** One entry. `value` is canonical: kg for weight, cm for every other type. */
@@ -23,7 +22,7 @@ export type LatestMeasurements = Partial<
 export function isSupportedMeasurementType(
   value: string,
 ): value is SupportedMeasurementType {
-  return (SUPPORTED_MEASUREMENT_TYPES as readonly string[]).includes(value);
+  return (MEASUREMENT_TYPES as readonly string[]).includes(value);
 }
 
 /** Circumferences: one plain length each, on the shared body-measurement screen. */

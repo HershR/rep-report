@@ -4,10 +4,10 @@ import {
   parseDecimal,
   resolveLengthText,
   resolveWeightText,
-  toDisplayHeightCm,
+  formatHeight,
   toDisplayWeight,
-  toDisplayLengthCm,
-  toMetricHeight,
+  toDisplayLength,
+  toMetricLength,
   weightToText,
 } from "@/lib/units";
 
@@ -26,7 +26,7 @@ export type ParsedMeasurement =
  * catch a slipped digit ("1800" for 180) that would flatten the chart.
  */
 export const MAX_BODY_WEIGHT_KG = 650;
-export const MAX_LENGTH_CM = 300;
+const MAX_LENGTH_CM = 300;
 
 const EMPTY_ERROR = "Enter a value.";
 const NOT_A_NUMBER_ERROR = "Enter a number, like 72.5.";
@@ -36,7 +36,7 @@ function tooHighError(scale: MeasurementScale): string {
   const limit =
     scale.kind === "weight"
       ? Math.round(toDisplayWeight(MAX_BODY_WEIGHT_KG, scale.unit))
-      : Math.round(toDisplayLengthCm(MAX_LENGTH_CM, scale.unit));
+      : Math.round(toDisplayLength(MAX_LENGTH_CM, scale.unit));
   return `That's over ${limit} ${scale.unit} - check the value.`;
 }
 
@@ -84,12 +84,11 @@ export function parseFeetInches(
   if (feet === null || inches === null) {
     return { ok: false, error: NOT_A_NUMBER_ERROR };
   }
-  const cm = toMetricHeight(feet * 12 + inches, "in");
+  const cm = toMetricLength(feet * 12 + inches, "in");
   // Same drift guard as `resolveLengthText`: if it reads the same as what is
   // stored, it is what is stored.
   const value =
-    knownCm !== null &&
-    toDisplayHeightCm(knownCm, "in") === toDisplayHeightCm(cm, "in")
+    knownCm !== null && formatHeight(knownCm, "in") === formatHeight(cm, "in")
       ? knownCm
       : cm;
   return checkRange(value, { kind: "length", unit: "in" });
@@ -110,7 +109,7 @@ export function heightToFeetInches(valueCm: number): {
   feet: string;
   inches: string;
 } {
-  const totalInches = Number(toDisplayLengthCm(valueCm, "in").toFixed(1));
+  const totalInches = Number(toDisplayLength(valueCm, "in").toFixed(1));
   const feet = Math.floor(totalInches / 12);
   const inches = Number((totalInches - feet * 12).toFixed(1));
   return { feet: String(feet), inches: String(inches) };

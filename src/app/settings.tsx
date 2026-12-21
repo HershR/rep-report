@@ -11,12 +11,17 @@ import {
   Upload,
 } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Switch } from "react-native";
 import { toast } from "sonner-native";
 
-import { CustomScreen, ListRow, ScreenHeader } from "@/components/common";
+import {
+  CustomScreen,
+  ListRow,
+  ScreenHeader,
+  Segmented,
+  type SegmentedOption,
+} from "@/components/common";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { DeveloperSection } from "@/features/developer/components/DeveloperSection";
 import { Text } from "@/components/ui/text";
 import {
   useDataManagement,
@@ -26,7 +31,22 @@ import { restoreErrorDescription } from "@/features/backup/errors";
 import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 import type { UnitSystem } from "@/features/settings/utils/unitSystem";
 import { THEME } from "@/lib/theme";
-import { cn } from "@/lib/utils";
+
+/**
+ * Dev-only. Loaded with a `require` behind `__DEV__` rather than imported, so
+ * release builds drop it: Metro doesn't tree-shake, and a static import would
+ * ship the demo seed and its exercise fixtures.
+ */
+type DeveloperSectionModule =
+  typeof import("@/features/developer/components/DeveloperSection");
+
+/* eslint-disable @typescript-eslint/no-require-imports */
+const DeveloperSection = __DEV__
+  ? (
+      require("@/features/developer/components/DeveloperSection") as DeveloperSectionModule
+    ).DeveloperSection
+  : null;
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 const REST_TIMER_PRESETS = [
   { label: "60s", value: 60 },
@@ -39,49 +59,6 @@ const UNIT_SYSTEMS = [
   { label: "Metric", value: "metric" },
   { label: "Imperial", value: "imperial" },
 ] as const satisfies readonly SegmentedOption<UnitSystem>[];
-
-type SegmentedOption<T extends string | number> = { label: string; value: T };
-
-/** A compact pill toggle that fits on the trailing side of a list row. */
-function Segmented<T extends string | number>({
-  options,
-  value,
-  onChange,
-}: {
-  options: readonly SegmentedOption<T>[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <View className="border-border bg-surface-inset flex-row rounded-full border p-0.5">
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={String(option.value)}
-            role="button"
-            accessibilityState={{ selected }}
-            hitSlop={4}
-            onPress={() => onChange(option.value)}
-            className={cn(
-              "h-9 min-w-11 items-center justify-center rounded-full px-3",
-              selected && "bg-surface-raised",
-            )}
-          >
-            <Text
-              className={cn(
-                "text-[13px] font-semibold",
-                selected ? "text-foreground" : "text-text-3",
-              )}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -108,7 +85,9 @@ export default function SettingsScreen() {
         toast.success("Backup saved", { description: outcome.fileName });
       }
     } catch (error) {
-      toast.error("Export failed", { description: errorMessage(error, "Please try again.") });
+      toast.error("Export failed", {
+        description: errorMessage(error, "Please try again."),
+      });
     }
   };
 
@@ -119,7 +98,9 @@ export default function SettingsScreen() {
         toast("No finished workouts to export yet");
       }
     } catch (error) {
-      toast.error("Export failed", { description: errorMessage(error, "Please try again.") });
+      toast.error("Export failed", {
+        description: errorMessage(error, "Please try again."),
+      });
     }
   };
 
@@ -134,7 +115,9 @@ export default function SettingsScreen() {
     } catch (error) {
       // A bad file is rejected before anything is touched, and a failure
       // part-way through puts the previous data back.
-      toast.error("Restore failed", { description: restoreErrorDescription(error) });
+      toast.error("Restore failed", {
+        description: restoreErrorDescription(error),
+      });
     }
   };
 
@@ -145,7 +128,9 @@ export default function SettingsScreen() {
       // stack for onboarding once the profile query refetches.
       toast("All data deleted");
     } catch (error) {
-      toast.error("Delete failed", { description: errorMessage(error, "Please try again.") });
+      toast.error("Delete failed", {
+        description: errorMessage(error, "Please try again."),
+      });
     }
   };
 
@@ -177,11 +162,15 @@ export default function SettingsScreen() {
         trailing={
           <Switch
             value={restTimerEnabled}
-            onValueChange={(on) => void updateAppSettings({ restTimerEnabled: on })}
+            onValueChange={(on) =>
+              void updateAppSettings({ restTimerEnabled: on })
+            }
             trackColor={{ false: THEME.border, true: THEME.primary }}
             // Left unset, Android paints the thumb Material blue, which
             // belongs to no palette in this app.
-            thumbColor={restTimerEnabled ? THEME.primaryForeground : THEME.foreground}
+            thumbColor={
+              restTimerEnabled ? THEME.primaryForeground : THEME.foreground
+            }
             ios_backgroundColor={THEME.border}
           />
         }
@@ -193,7 +182,9 @@ export default function SettingsScreen() {
           <Segmented
             options={REST_TIMER_PRESETS}
             value={restTimerDefaultSeconds}
-            onChange={(seconds) => void updateAppSettings({ restTimerDefaultSeconds: seconds })}
+            onChange={(seconds) =>
+              void updateAppSettings({ restTimerDefaultSeconds: seconds })
+            }
           />
         }
       />
@@ -237,7 +228,7 @@ export default function SettingsScreen() {
         onPress={() => setDeleteConfirmOpen(true)}
       />
 
-      {__DEV__ ? <DeveloperSection /> : null}
+      {DeveloperSection ? <DeveloperSection /> : null}
 
       <Text variant="meta" className="text-text-4 mt-8 text-center">
         {`REP REPORT ${Constants.expoConfig?.version ?? ""}`.trim()}

@@ -10,6 +10,7 @@ import {
 } from "@/features/workouts/hooks/useElapsedSeconds";
 import { useActiveWorkoutQuery } from "@/features/workouts/hooks/useActiveWorkout";
 import { useRestTimer } from "@/features/workouts/hooks/useRestTimer";
+import { formatRest } from "@/features/workouts/restTimer/formatRest";
 
 /**
  * The bar's status line. It owns both 1 Hz clocks (elapsed and rest), so their
@@ -19,9 +20,9 @@ function MiniWorkoutStatus({ startedAt }: { startedAt: string }) {
   const elapsed = useElapsedSeconds(startedAt);
   const rest = useRestTimer();
 
-  // A rest is the more urgent number while it runs; "01:05", not "00:01:05".
+  // A rest is the more urgent number while it runs; read like the rest bar's.
   const status = rest.isResting
-    ? `RESTING · ${formatElapsed(rest.remainingSeconds).replace(/^00:/, "")}`
+    ? `RESTING · ${formatRest(rest.remainingSeconds)}`
     : `IN PROGRESS · ${formatElapsed(elapsed)}`;
 
   return (

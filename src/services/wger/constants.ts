@@ -1,4 +1,10 @@
 /**
+ * WGER's id for English in a translation's `language`. The app is
+ * English-only: an exercise without an English translation isn't shown.
+ */
+export const WGER_LANGUAGE_EN = 2;
+
+/**
  * Hard-coded snapshots of WGER's reference tables. They are the app's one
  * vocabulary for categories, equipment and muscles: search filters, the
  * custom-exercise form and the names stored on saved WGER exercises all come

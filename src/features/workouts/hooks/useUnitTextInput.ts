@@ -21,13 +21,8 @@ const SETTLED_TIMEOUT_MS = 3000;
 export type UseUnitTextInputOptions = UnitTextConfig & {
   /** The stored, canonical value (kg, km, seconds...). */
   value: number | null;
+  /** Called while typing and on leaving, once per distinct value. */
   onCommit: (value: number | null) => void;
-  /**
-   * Also commit while typing, resolved against the focus snapshot. Needed where
-   * a save can happen with the field still focused (a button tap doesn't blur
-   * it), so the typed value isn't lost.
-   */
-  commitWhileTyping?: boolean;
 };
 
 export type UnitTextInputBindings = {
@@ -40,13 +35,12 @@ export type UnitTextInputBindings = {
 /**
  * One numeric field over a canonical value, shared by the workout and template
  * set rows. Spread the result onto an `Input`. See `utils/unitTextInput.ts` for
- * the rules; commits happen on `onEndEditing` only (not also on blur and
- * submit, which tripled every write).
+ * the rules; commits happen while typing and on `onEndEditing` (not also on
+ * blur and submit, which tripled every write).
  */
 export function useUnitTextInput({
   value,
   onCommit,
-  commitWhileTyping = false,
   ...config
 }: UseUnitTextInputOptions): UnitTextInputBindings {
   const [editing, setEditing] = useState<UnitTextEditing | null>(null);
@@ -73,7 +67,7 @@ export function useUnitTextInput({
     },
     onChangeText: (raw) => {
       const current = editing ?? beginUnitTextEdit(value, config);
-      const next = changeUnitText(current, raw, config, commitWhileTyping);
+      const next = changeUnitText(current, raw, config);
       setEditing(next.editing);
       if (next.commit) onCommit(next.commit.value);
     },

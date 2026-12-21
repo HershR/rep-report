@@ -35,7 +35,7 @@ import type { ExercisePersonalRecordsSummary } from "@/features/personal-records
  * Rows come in the order the sets were logged, so `computeRecords` breaks a tie
  * within one session the same way every time (the first set logged wins).
  */
-export const HEAVIEST_MARGIN_KG = 1;
+const HEAVIEST_MARGIN_KG = 1;
 const SESSION_VOLUME_TOLERANCE_KG = 1e-6;
 
 export const RECORD_CANDIDATES_SQL = `

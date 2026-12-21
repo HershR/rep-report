@@ -21,8 +21,6 @@ export type CompletedWorkoutScreen = {
   editor: CompletedWorkoutEditor;
   /** "Mar 4, 2026 · 52 min" - the date and length under the title. */
   summary: string;
-  /** A save or delete is running. */
-  isBusy: boolean;
   /** Leaving on purpose (after a save or delete): don't flash "no longer exists". */
   isLeaving: boolean;
   /** The unsaved-changes prompt, raised by a back action while the draft is dirty. */
@@ -57,7 +55,6 @@ export function useCompletedWorkoutScreen(
   const editor = useCompletedWorkoutEditor(workoutId);
 
   const [exitPromptOpen, setExitPromptShown] = useState(false);
-  const [isBusy, setIsBusy] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   /** The back action held while the unsaved-changes dialog is open. */
   const pendingActionRef = useRef<NavigationAction | null>(null);
@@ -95,10 +92,8 @@ export function useCompletedWorkoutScreen(
   };
 
   const save = async (): Promise<boolean> => {
-    setIsBusy(true);
     // Never throws: failures come back as a result (and the global toast).
     const result = await editor.save();
-    setIsBusy(false);
     if (result === "invalid") onInvalid();
     return result === "saved";
   };
@@ -116,7 +111,6 @@ export function useCompletedWorkoutScreen(
   };
 
   const remove = async () => {
-    setIsBusy(true);
     // Before the delete lands: it empties the cache, and the screen should
     // leave rather than flash "no longer exists" or ask about unsaved edits.
     leavingRef.current = true;
@@ -126,7 +120,6 @@ export function useCompletedWorkoutScreen(
       // Reported by the global mutation toast; stay on the workout.
       () => false,
     );
-    setIsBusy(false);
     if (deleted) {
       leave(null);
       return;
@@ -147,7 +140,6 @@ export function useCompletedWorkoutScreen(
       editor.completedAt,
       editor.durationSeconds,
     ),
-    isBusy,
     isLeaving,
     exitPromptOpen,
     setExitPromptOpen,

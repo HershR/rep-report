@@ -9,11 +9,11 @@ import {
   textToMetricLength,
   textToMetricWeight,
   toDisplayDistance,
-  toDisplayHeightCm,
-  toDisplayLengthCm,
+  formatHeight,
+  toDisplayLength,
   toDisplayWeight,
   toMetricDistance,
-  toMetricHeight,
+  toMetricLength,
   toMetricWeight,
   weightToText,
 } from "@/lib/units";
@@ -58,7 +58,10 @@ describe("weight", () => {
   });
 
   test("resolveWeightText parses genuinely new input", () => {
-    expect(resolveWeightText("135", "lb", [60])).toBeCloseTo(135 * 0.45359237, 12);
+    expect(resolveWeightText("135", "lb", [60])).toBeCloseTo(
+      135 * 0.45359237,
+      12,
+    );
     expect(resolveWeightText("70", "kg")).toBe(70);
     expect(resolveWeightText("", "kg", [60])).toBeNull();
     expect(resolveWeightText("abc", "kg", [60])).toBeNull();
@@ -91,30 +94,33 @@ describe("distance", () => {
 
   test("resolveDistanceText guards stored values from rounding drift", () => {
     expect(resolveDistanceText("3.11", "mi", [5])).toBe(5);
-    expect(resolveDistanceText("3.2", "mi", [5])).toBeCloseTo(3.2 * 1.609344, 12);
+    expect(resolveDistanceText("3.2", "mi", [5])).toBeCloseTo(
+      3.2 * 1.609344,
+      12,
+    );
   });
 });
 
 describe("height and length", () => {
   test("converts in -> cm", () => {
-    expect(toMetricHeight(10, "in")).toBe(25.4);
-    expect(toMetricHeight(180, "cm")).toBe(180);
+    expect(toMetricLength(10, "in")).toBe(25.4);
+    expect(toMetricLength(180, "cm")).toBe(180);
   });
 
   test("shows height as feet and inches", () => {
-    expect(toDisplayHeightCm(180, "in")).toBe("5 ft 10.9 in");
-    expect(toDisplayHeightCm(152.4, "in")).toBe("5 ft 0 in");
-    expect(toDisplayHeightCm(180.25, "cm")).toBe("180.25 cm");
+    expect(formatHeight(180, "in")).toBe("5 ft 10.9 in");
+    expect(formatHeight(152.4, "in")).toBe("5 ft 0 in");
+    expect(formatHeight(180.25, "cm")).toBe("180.25 cm");
   });
 
   // Review L1: 182.8 cm is 71.97 in; the inches round up to 12.0 after the
   // feet were floored, giving "5 ft 12 in" instead of carrying into the feet.
   test("carries rounded-up inches into the feet (review L1)", () => {
-    expect(toDisplayHeightCm(182.8, "in")).toBe("6 ft 0 in");
+    expect(formatHeight(182.8, "in")).toBe("6 ft 0 in");
   });
 
   test("lengths stay plain decimals", () => {
-    expect(toDisplayLengthCm(76.2, "in")).toBeCloseTo(30, 12);
+    expect(toDisplayLength(76.2, "in")).toBeCloseTo(30, 12);
     expect(lengthToText(76.2, "in")).toBe("30");
     expect(lengthToText(81.3, "cm")).toBe("81.3");
     expect(lengthToText(null, "in")).toBe("");
@@ -141,10 +147,19 @@ describe("parseDecimal (review M1)", () => {
     expect(parseDecimal(text)).toBe(expected);
   });
 
-  test.each(["", "  ", "-5", "1e3", "0x10", "Infinity", "1.2.3", "1,2,3", "12 kg", ".", ","])(
-    "%p is rejected",
-    (text) => {
-      expect(parseDecimal(text)).toBeNull();
-    },
-  );
+  test.each([
+    "",
+    "  ",
+    "-5",
+    "1e3",
+    "0x10",
+    "Infinity",
+    "1.2.3",
+    "1,2,3",
+    "12 kg",
+    ".",
+    ",",
+  ])("%p is rejected", (text) => {
+    expect(parseDecimal(text)).toBeNull();
+  });
 });

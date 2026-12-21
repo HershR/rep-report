@@ -32,7 +32,7 @@ async function fetchExerciseDetail(
   const local = await getExerciseByWgerId(wgerId);
   if (local) return { kind: "local", ...local };
   const remote = await getWgerExerciseById(wgerId, { signal });
-  return { kind: "remote", ...remote };
+  return remote ? { kind: "remote", ...remote } : null;
 }
 
 /**

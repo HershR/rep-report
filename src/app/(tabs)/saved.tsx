@@ -1,4 +1,4 @@
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { View } from "react-native";
 import { Plus } from "lucide-react-native";
 import { FlashList } from "@shopify/flash-list";
@@ -40,9 +40,7 @@ export default function SavedScreen() {
             className="border-border-strong mb-3 h-[50px] border-dashed bg-transparent"
             onPress={() =>
               router.push(
-                (isTemplates
-                  ? "/workout/template/new"
-                  : "/exercise/new") as Href,
+                isTemplates ? "/workout/template/new" : "/exercise/new",
               )
             }
           >
@@ -67,7 +65,7 @@ export default function SavedScreen() {
               router.push({
                 pathname: "/workout/template/[templateId]",
                 params: { templateId: template.id },
-              } as unknown as Href)
+              })
             }
             onDeleteTemplate={saved.askToDeleteTemplate}
           />

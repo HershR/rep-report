@@ -9,27 +9,23 @@ import { Text } from "@/components/ui/text";
 import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 import { TemplateSetRow } from "@/features/templates/components/TemplateSetRow";
 import { isDurationTracked } from "@/features/exercises/tracking";
+import type {
+  TemplateEditorSet,
+  TemplateSetTextField,
+} from "@/features/templates/utils/templateEditorForm";
 import type { TrackingType } from "@/db/schema";
-
-type EditableSet = {
-  localId: string;
-  repsText: string;
-  weightText: string;
-  durationText: string;
-  distanceText: string;
-};
 
 type TemplateExerciseBlockProps = {
   exerciseId: string;
   exerciseName: string;
   trackingType: TrackingType;
-  sets: EditableSet[];
+  sets: TemplateEditorSet[];
   onAddSet: () => void;
   onDeleteExercise: () => void;
-  onDeleteSet: (setLocalId: string) => void;
+  onDeleteSet: (setId: string) => void;
   onUpdateSet: (
-    setLocalId: string,
-    field: "repsText" | "weightText" | "durationText" | "distanceText",
+    setId: string,
+    field: TemplateSetTextField,
     value: string,
   ) => void;
   onMoveUp?: () => void;
@@ -132,24 +128,14 @@ export function TemplateExerciseBlock({
 
       {sets.map((set, index) => (
         <TemplateSetRow
-          key={set.localId}
+          key={set.id}
           index={index}
-          repsText={set.repsText}
-          weightText={set.weightText}
-          durationText={set.durationText}
-          distanceText={set.distanceText}
+          set={set}
           isCardio={showDuration}
-          onDelete={() => onDeleteSet(set.localId)}
-          onChangeReps={(value) => onUpdateSet(set.localId, "repsText", value)}
-          onChangeWeight={(value) =>
-            onUpdateSet(set.localId, "weightText", value)
-          }
-          onChangeDuration={(value) =>
-            onUpdateSet(set.localId, "durationText", value)
-          }
-          onChangeDistance={(value) =>
-            onUpdateSet(set.localId, "distanceText", value)
-          }
+          weightUnit={weightUnit}
+          distanceUnit={distanceUnit}
+          onDelete={() => onDeleteSet(set.id)}
+          onChange={(field, value) => onUpdateSet(set.id, field, value)}
         />
       ))}
 

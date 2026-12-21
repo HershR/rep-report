@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 
 import { CustomScreen, ScreenHeader } from "@/components/common";
 import { Text } from "@/components/ui/text";
@@ -8,7 +8,7 @@ import { TemplateEditor } from "@/features/templates/components/TemplateEditor";
 import { DiscardChangesDialog } from "@/features/templates/components/DiscardChangesDialog";
 import { useUnsavedChangesGuard } from "@/features/templates/hooks/useUnsavedChangesGuard";
 import { useWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplate";
-import type { TemplateEditorValue } from "@/features/templates/utils/templateEditorForm";
+import type { WorkoutTemplateDraft } from "@/features/templates/types";
 
 export default function NewTemplateScreen() {
   const router = useRouter();
@@ -23,19 +23,22 @@ export default function NewTemplateScreen() {
    */
   const submittingRef = useRef(false);
 
-  const onSave = async (value: TemplateEditorValue) => {
+  const onSave = async (draft: WorkoutTemplateDraft) => {
     if (submittingRef.current) return;
     submittingRef.current = true;
     let createdId: string;
     try {
-      createdId = await saveWorkoutTemplate(value);
+      createdId = await saveWorkoutTemplate(draft);
     } catch {
       // The global mutation toast reports it; the form stays as typed.
       submittingRef.current = false;
       return;
     }
     guard.allowLeave();
-    router.replace(`/workout/template/${createdId}` as Href);
+    router.replace({
+      pathname: "/workout/template/[templateId]",
+      params: { templateId: createdId },
+    });
   };
 
   return (

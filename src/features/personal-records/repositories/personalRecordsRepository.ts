@@ -87,20 +87,20 @@ async function getQualifyingSets(
   );
 }
 
-export async function getExercisePersonalRecords(
-  exerciseId: string,
-): Promise<ExercisePersonalRecords | null> {
-  const [exerciseRow] = await db
-    .select({
-      id: exercises.id,
-      name: exercises.name,
-      category: exercises.category,
-      trackingType: exercises.trackingType,
-    })
+/** Whether the exercise exists and is logged in weight and reps: duration-tracked ones have no records. */
+async function canHoldRecords(exerciseId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ trackingType: exercises.trackingType })
     .from(exercises)
     .where(eq(exercises.id, exerciseId))
     .limit(1);
-  if (!exerciseRow || isDurationTracked(exerciseRow.trackingType)) return null;
+  return row !== undefined && !isDurationTracked(row.trackingType);
+}
+
+export async function getExercisePersonalRecords(
+  exerciseId: string,
+): Promise<ExercisePersonalRecords | null> {
+  if (!(await canHoldRecords(exerciseId))) return null;
 
   const sets = await getQualifyingSets({ exerciseId });
   if (sets.length === 0) return null;
@@ -118,17 +118,7 @@ export async function getExerciseSessionSeries(
   exerciseId: string,
   opts?: { since?: string },
 ): Promise<ExerciseSessionPoint[]> {
-  const [exerciseRow] = await db
-    .select({
-      id: exercises.id,
-      name: exercises.name,
-      category: exercises.category,
-      trackingType: exercises.trackingType,
-    })
-    .from(exercises)
-    .where(eq(exercises.id, exerciseId))
-    .limit(1);
-  if (!exerciseRow || isDurationTracked(exerciseRow.trackingType)) return [];
+  if (!(await canHoldRecords(exerciseId))) return [];
 
   const windowed = await getQualifyingSets({ exerciseId, since: opts?.since });
   if (windowed.length === 0) return [];

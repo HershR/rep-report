@@ -2,8 +2,14 @@ import * as client from "@/db/client";
 import {
   deleteWorkoutTemplate,
   getTemplateSummaries,
+  getWorkoutTemplateById,
   getWorkoutTemplates,
+  saveWorkoutTemplate,
 } from "@/features/templates/repositories/templateRepository";
+import {
+  templateDraftFromForm,
+  templateFormValuesFrom,
+} from "@/features/templates/utils/templateEditorForm";
 import {
   countTemplate,
   summarizeTemplate,
@@ -106,4 +112,27 @@ test("summarizeTemplate says SET for exactly one", () => {
   expect(summarizeTemplate({ exerciseCount: 1, setCount: 1 })).toBe(
     "1 EX · 1 SET",
   );
+});
+
+test("the editor's local ids save as new rows; stored ids keep their rows", async () => {
+  addTemplate("t-a", "A", [2]);
+  const template = await getWorkoutTemplateById("t-a");
+  if (!template) throw new Error("missing template");
+  const [kept, removed] = template.exercises[0].sets;
+
+  const values = templateFormValuesFrom(template);
+  const sets = values.exercises[0].sets;
+  values.exercises[0].sets = [
+    { ...sets[0], repsText: "8" },
+    { ...sets[1], id: "local-new", repsText: "3" },
+  ];
+  await saveWorkoutTemplate("t-a", templateDraftFromForm(values));
+
+  const saved = await getWorkoutTemplateById("t-a");
+  const savedSets = saved?.exercises[0].sets ?? [];
+  expect(savedSets.map((set) => set.targetReps)).toEqual([8, 3]);
+  expect(savedSets[0].id).toBe(kept.id);
+  expect(savedSets[1].id).not.toBe("local-new");
+  expect(savedSets.map((set) => set.id)).not.toContain(removed.id);
+  expect(saved?.exercises[0].id).toBe(template.exercises[0].id);
 });

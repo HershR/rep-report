@@ -11,7 +11,7 @@ import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate"
 import { templateMarker } from "@/features/templates/utils/templateMarker";
 
 /** How many templates Home shows; "See all" opens the rest in Saved. */
-export const TEMPLATE_SHORTCUT_COUNT = 3;
+const TEMPLATE_SHORTCUT_COUNT = 3;
 
 type TemplateShortcutsProps = {
   templates: WorkoutTemplateSummary[];

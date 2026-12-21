@@ -5,7 +5,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import type { DistanceUnit, HeightUnit, WeightUnit } from "@/db/schema";
+import { DEFAULT_APP_SETTINGS } from "@/db/schema";
 import {
   getAppSettings,
   updateAppSettings,
@@ -28,19 +28,6 @@ export const appSettingsQueryOptions = queryOptions({
   queryFn: getAppSettings,
 });
 
-/**
- * What every screen shows if settings are missing. Matches the seeded
- * defaults (`src/db/seed.ts`), so the first frame never disagrees with the
- * second - screens used to fall back to "kg" in some places and "lb" in others.
- */
-const DEFAULTS = {
-  weightUnit: "lb" as WeightUnit,
-  heightUnit: "in" as HeightUnit,
-  distanceUnit: "mi" as DistanceUnit,
-  restTimerEnabled: true,
-  restTimerDefaultSeconds: 90,
-};
-
 export function useAppSettings() {
   const queryClient = useQueryClient();
   const settingsQuery = useQuery(appSettingsQueryOptions);
@@ -57,17 +44,21 @@ export function useAppSettings() {
   });
 
   const settings = settingsQuery.data;
-  const heightUnit = settings?.heightUnit ?? DEFAULTS.heightUnit;
+  // Missing settings show the defaults the row is seeded with, so the first
+  // frame never disagrees with the second.
+  const heightUnit = settings?.heightUnit ?? DEFAULT_APP_SETTINGS.heightUnit;
   return {
     appSettings: settings ?? null,
-    weightUnit: settings?.weightUnit ?? DEFAULTS.weightUnit,
+    weightUnit: settings?.weightUnit ?? DEFAULT_APP_SETTINGS.weightUnit,
     heightUnit,
-    distanceUnit: settings?.distanceUnit ?? DEFAULTS.distanceUnit,
+    distanceUnit: settings?.distanceUnit ?? DEFAULT_APP_SETTINGS.distanceUnit,
     /** Metric or imperial, as the Settings toggle shows it. */
     unitSystem: unitSystemOf(heightUnit),
-    restTimerEnabled: settings?.restTimerEnabled ?? DEFAULTS.restTimerEnabled,
+    restTimerEnabled:
+      settings?.restTimerEnabled ?? DEFAULT_APP_SETTINGS.restTimerEnabled,
     restTimerDefaultSeconds:
-      settings?.restTimerDefaultSeconds ?? DEFAULTS.restTimerDefaultSeconds,
+      settings?.restTimerDefaultSeconds ??
+      DEFAULT_APP_SETTINGS.restTimerDefaultSeconds,
     isLoading: settingsQuery.isLoading,
     error: settingsQuery.error ?? null,
     refetch: settingsQuery.refetch,

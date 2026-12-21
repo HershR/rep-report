@@ -19,80 +19,32 @@ import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import { AddSavedExerciseSheet } from "@/features/templates/components/AddSavedExerciseSheet";
 import { TemplateExerciseBlock } from "@/features/templates/components/TemplateExerciseBlock";
-import type { WorkoutTemplate } from "@/features/templates/types";
+import type {
+  WorkoutTemplate,
+  WorkoutTemplateDraft,
+} from "@/features/templates/types";
 import {
+  createLocalId,
+  templateDraftFromForm,
   templateEditorFormSchema,
+  templateFormValuesFrom,
   type TemplateEditorFormValues,
-  type TemplateEditorSet,
-  type TemplateEditorValue,
 } from "@/features/templates/utils/templateEditorForm";
 import type { Exercise } from "@/features/exercises/types";
 
 type TemplateEditorProps = {
+  /**
+   * Read once, when the editor mounts: give the editor a `key` that changes
+   * with the template (id and updatedAt) to load a newer version.
+   */
   initialTemplate?: WorkoutTemplate | null;
   favorites: Exercise[];
   isSaving?: boolean;
   /** Must not reject: the screen catches a failed save and reports it. */
-  onSave: (value: TemplateEditorValue) => Promise<void>;
+  onSave: (draft: WorkoutTemplateDraft) => Promise<void>;
   /** Whether the form differs from what it was loaded with. */
   onDirtyChange?: (isDirty: boolean) => void;
 };
-
-function createLocalId() {
-  return `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function numberToText(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : String(value);
-}
-
-function getDefaultValues(
-  template?: WorkoutTemplate | null,
-): TemplateEditorFormValues {
-  if (!template) {
-    return {
-      name: "",
-      description: "",
-      exercises: [],
-    };
-  }
-
-  return {
-    name: template.name,
-    description: template.description ?? "",
-    exercises: template.exercises.map((templateExercise) => ({
-      id: templateExercise.id,
-      localId: createLocalId(),
-      exerciseId: templateExercise.exerciseId,
-      exerciseName: templateExercise.exercise.name,
-      trackingType: templateExercise.exercise.trackingType,
-      orderIndex: templateExercise.orderIndex,
-      sets: templateExercise.sets.map((set) => ({
-        id: set.id,
-        localId: createLocalId(),
-        // Older templates could store 0, which the editor no longer accepts:
-        // open it as "no target" rather than blocking Save.
-        repsText: numberToText(set.targetReps || null),
-        weightText: numberToText(set.targetWeight),
-        durationText: numberToText(set.targetDurationSeconds),
-        distanceText: numberToText(set.targetDistance),
-      })),
-    })),
-  };
-}
-
-function mapFormToEditorValue(
-  value: TemplateEditorFormValues,
-): TemplateEditorValue {
-  return {
-    name: value.name.trim(),
-    description: value.description.trim() || null,
-    exercises: value.exercises.map((exercise, index) => ({
-      ...exercise,
-      orderIndex: index,
-    })),
-  };
-}
 
 function getErrorMessage(
   errors: FieldErrors<TemplateEditorFormValues>,
@@ -159,7 +111,7 @@ function ExerciseField({
 
   const onAddSet = () => {
     append({
-      localId: createLocalId(),
+      id: createLocalId(),
       repsText: "",
       weightText: "",
       durationText: "",
@@ -167,21 +119,10 @@ function ExerciseField({
     });
   };
 
-  const onUpdateSet = (
-    setIndex: number,
-    field: keyof Pick<
-      TemplateEditorSet,
-      "repsText" | "weightText" | "durationText" | "distanceText"
-    >,
-    value: string,
-  ) => {
-    setValue(`exercises.${index}.sets.${setIndex}.${field}`, value, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-  };
-
   if (!exercise) return null;
+
+  const setIndexOf = (setId: string) =>
+    exercise.sets.findIndex((set) => set.id === setId);
 
   return (
     <TemplateExerciseBlock
@@ -195,17 +136,17 @@ function ExerciseField({
       onMoveDown={onMoveDown}
       canMoveUp={canMoveUp}
       canMoveDown={canMoveDown}
-      onDeleteSet={(setLocalId) => {
-        const setIndex = exercise.sets.findIndex(
-          (set) => set.localId === setLocalId,
-        );
+      onDeleteSet={(setId) => {
+        const setIndex = setIndexOf(setId);
         if (setIndex >= 0) remove(setIndex);
       }}
-      onUpdateSet={(setLocalId, field, value) => {
-        const setIndex = exercise.sets.findIndex(
-          (set) => set.localId === setLocalId,
-        );
-        if (setIndex >= 0) onUpdateSet(setIndex, field, value);
+      onUpdateSet={(setId, field, value) => {
+        const setIndex = setIndexOf(setId);
+        if (setIndex < 0) return;
+        setValue(`exercises.${index}.sets.${setIndex}.${field}`, value, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
       }}
     />
   );
@@ -222,12 +163,11 @@ export function TemplateEditor({
   const {
     control,
     handleSubmit,
-    reset,
     setValue,
     formState: { errors, isDirty },
   } = useForm<TemplateEditorFormValues>({
     resolver: zodResolver(templateEditorFormSchema),
-    defaultValues: getDefaultValues(initialTemplate),
+    defaultValues: templateFormValuesFrom(initialTemplate ?? null),
   });
 
   const {
@@ -241,36 +181,21 @@ export function TemplateEditor({
   });
 
   useEffect(() => {
-    reset(getDefaultValues(initialTemplate));
-  }, [initialTemplate, reset]);
-
-  useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
   const onAddExercise = (exercise: Exercise) => {
     append({
-      localId: createLocalId(),
+      id: createLocalId(),
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       trackingType: exercise.trackingType,
-      orderIndex: exerciseFields.length,
       sets: [],
     });
   };
 
-  const onDeleteExercise = (index: number) => {
-    remove(index);
-    const nextCount = exerciseFields.length - 1;
-    for (let nextIndex = index; nextIndex < nextCount; nextIndex += 1) {
-      setValue(`exercises.${nextIndex}.orderIndex`, nextIndex, {
-        shouldDirty: true,
-      });
-    }
-  };
-
   const onSubmit = handleSubmit(async (value) => {
-    await onSave(mapFormToEditorValue(value));
+    await onSave(templateDraftFromForm(value));
   });
 
   const errorMessage = getErrorMessage(errors);
@@ -329,7 +254,7 @@ export function TemplateEditor({
                 control={control}
                 setValue={setValue}
                 index={index}
-                onDeleteExercise={() => onDeleteExercise(index)}
+                onDeleteExercise={() => remove(index)}
                 onMoveUp={() => move(index, index - 1)}
                 onMoveDown={() => move(index, index + 1)}
                 canMoveUp={index > 0}

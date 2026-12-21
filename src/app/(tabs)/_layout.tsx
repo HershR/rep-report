@@ -21,7 +21,6 @@ function tabIcon(IconComponent: LucideIcon) {
 }
 
 export default function TabLayout() {
-  const colors = THEME;
   const insets = useSafeAreaInsets();
 
   return (
@@ -34,11 +33,11 @@ export default function TabLayout() {
       )}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.text3,
+        tabBarActiveTintColor: THEME.primary,
+        tabBarInactiveTintColor: THEME.text3,
         tabBarStyle: {
-          backgroundColor: colors.surfaceSunken,
-          borderTopColor: colors.border,
+          backgroundColor: THEME.surfaceSunken,
+          borderTopColor: THEME.border,
           height: 62 + insets.bottom,
           paddingTop: 10,
           paddingBottom: insets.bottom,
@@ -50,8 +49,8 @@ export default function TabLayout() {
           marginTop: 3,
         },
         tabBarIconStyle: { marginTop: 2 },
-        headerStyle: { backgroundColor: colors.card },
-        headerTintColor: colors.foreground,
+        headerStyle: { backgroundColor: THEME.card },
+        headerTintColor: THEME.foreground,
       }}
     >
       <Tabs.Screen

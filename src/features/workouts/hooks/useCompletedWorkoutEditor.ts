@@ -13,7 +13,7 @@ import {
 } from "@/features/workouts/hooks/useWorkoutSession";
 import {
   workoutDetailFormSchema,
-  type WorkoutDetailFormExercise,
+  type WorkoutEditorExercise,
   type WorkoutDetailFormValues,
   type WorkoutEditorActions,
   type WorkoutSessionDetails,
@@ -51,6 +51,7 @@ export type CompletedWorkoutEditor = {
   isLoading: boolean;
   loadError: Error | null;
   reload: () => void;
+  /** A save or delete is running. */
   isSaving: boolean;
   isDirty: boolean;
   control: Control<WorkoutDetailFormValues>;
@@ -59,7 +60,7 @@ export type CompletedWorkoutEditor = {
   startedAt: string;
   completedAt: string | null;
   durationSeconds: number;
-  exercises: WorkoutDetailFormExercise[];
+  exercises: WorkoutEditorExercise[];
   actions: WorkoutEditorActions;
   setDay: (day: Date) => void;
   setStartTime: (time: TimeOfDay) => void;
@@ -112,7 +113,7 @@ export function useCompletedWorkoutEditor(
   const exercises = useWatch({ control, name: "exercises" });
 
   const editExercises = (
-    edit: (current: WorkoutDetailFormExercise[]) => WorkoutDetailFormExercise[],
+    edit: (current: WorkoutEditorExercise[]) => WorkoutEditorExercise[],
   ) => {
     const current = getValues("exercises");
     const next = edit(current);

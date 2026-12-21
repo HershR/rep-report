@@ -1,30 +1,43 @@
 import { z } from "zod";
 
 import { TRACKING_TYPES, type TrackingType } from "@/db/schema";
-import type { WorkoutTemplateDraft } from "@/features/templates/types";
+import type {
+  WorkoutTemplate,
+  WorkoutTemplateDraft,
+} from "@/features/templates/types";
 
 /*
  * The template editor's form: what react-hook-form holds (numbers as text),
- * how it is validated, and how a submitted form becomes the draft the
- * repository saves. Domain types stay in ../types.ts.
+ * how it is loaded from a template, how it is validated, and how a submitted
+ * form becomes the draft the repository saves. Domain types stay in
+ * ../types.ts. Order is the array order.
  */
 
 export type TemplateEditorSet = {
-  id?: string;
-  localId: string;
+  /**
+   * The stored row's id, or a local one for a set added in this edit. The
+   * repository keeps only ids the template already has, so a local id is
+   * saved as a new row.
+   */
+  id: string;
   repsText: string;
+  /** Canonical kg as text. */
   weightText: string;
+  /** Seconds as text. */
   durationText: string;
+  /** Canonical km as text. */
   distanceText: string;
 };
 
+/** A set field the set row edits. */
+export type TemplateSetTextField = Exclude<keyof TemplateEditorSet, "id">;
+
 export type TemplateEditorExercise = {
-  id?: string;
-  localId: string;
+  /** The stored row's id, or a local one (see `TemplateEditorSet.id`). */
+  id: string;
   exerciseId: string;
   exerciseName: string;
   trackingType: TrackingType;
-  orderIndex: number;
   sets: TemplateEditorSet[];
 };
 
@@ -34,13 +47,43 @@ export type TemplateEditorFormValues = {
   exercises: TemplateEditorExercise[];
 };
 
-export type TemplateEditorValue = {
-  name: string;
-  description: string | null;
-  exercises: TemplateEditorExercise[];
-};
+/** An id for a row added in the editor; never one the template already has. */
+export function createLocalId(): string {
+  return `local-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
-export const templateNameSchema = z
+function numberToText(value: number | null): string {
+  return value === null ? "" : String(value);
+}
+
+/** The form for a template, or an empty one for a new template. */
+export function templateFormValuesFrom(
+  template: WorkoutTemplate | null,
+): TemplateEditorFormValues {
+  if (!template) return { name: "", description: "", exercises: [] };
+
+  return {
+    name: template.name,
+    description: template.description ?? "",
+    exercises: template.exercises.map((templateExercise) => ({
+      id: templateExercise.id,
+      exerciseId: templateExercise.exerciseId,
+      exerciseName: templateExercise.exercise.name,
+      trackingType: templateExercise.exercise.trackingType,
+      sets: templateExercise.sets.map((set) => ({
+        id: set.id,
+        // Older templates could store 0, which the editor no longer accepts:
+        // open it as "no target" rather than blocking Save.
+        repsText: numberToText(set.targetReps || null),
+        weightText: numberToText(set.targetWeight),
+        durationText: numberToText(set.targetDurationSeconds),
+        distanceText: numberToText(set.targetDistance),
+      })),
+    })),
+  };
+}
+
+const templateNameSchema = z
   .string()
   .trim()
   .min(1, "Template name is required");
@@ -84,21 +127,18 @@ const optionalNonNegativeTextSchema = z.string().refine((value) => {
 }, "Value must be 0 or greater");
 
 export const templateEditorSetSchema = z.object({
-  id: z.string().optional(),
-  localId: z.string(),
+  id: z.string(),
   repsText: optionalRepsTextSchema,
   weightText: optionalNonNegativeTextSchema,
   durationText: optionalNonNegativeTextSchema,
   distanceText: optionalNonNegativeTextSchema,
 });
 
-export const templateEditorExerciseSchema = z.object({
-  id: z.string().optional(),
-  localId: z.string(),
+const templateEditorExerciseSchema = z.object({
+  id: z.string(),
   exerciseId: z.string().min(1),
   exerciseName: z.string().min(1),
   trackingType: z.enum(TRACKING_TYPES),
-  orderIndex: z.number().int().min(0),
   sets: z.array(templateEditorSetSchema),
 });
 
@@ -109,25 +149,25 @@ export const templateEditorFormSchema = z.object({
 });
 
 /** Parses the editor's canonical (machine-written) number text. */
-export function parseTemplateNumberText(value: string): number | null {
+function parseTemplateNumberText(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
 }
 
-/** The editor holds numbers as text (weight already in kg, distance in km). */
-export function templateDraftFromEditor(
-  value: TemplateEditorValue,
+/** The submitted form as the repository saves it, in display order. */
+export function templateDraftFromForm(
+  value: TemplateEditorFormValues,
 ): WorkoutTemplateDraft {
   return {
-    name: value.name,
-    description: value.description,
+    name: value.name.trim(),
+    description: value.description.trim() || null,
     exercises: value.exercises.map((exercise) => ({
-      id: exercise.id ?? null,
+      id: exercise.id,
       exerciseId: exercise.exerciseId,
       sets: exercise.sets.map((set) => ({
-        id: set.id ?? null,
+        id: set.id,
         targetReps: parseRepsText(set.repsText),
         targetWeight: parseTemplateNumberText(set.weightText),
         targetDurationSeconds: parseTemplateNumberText(set.durationText),

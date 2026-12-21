@@ -1,4 +1,4 @@
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { Pencil, Ruler, Settings, Weight } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -79,17 +79,17 @@ export default function ProfileScreen() {
           icon={Weight}
           label="Weight history"
           value={summary.weightChange}
-          onPress={() => router.push("/profile/weight-history" as Href)}
+          onPress={() => router.push("/profile/weight-history")}
         />
         <ListRow
           icon={Ruler}
           label="Height history"
-          onPress={() => router.push("/profile/height-history" as Href)}
+          onPress={() => router.push("/profile/height-history")}
         />
         <ListRow
           icon={Ruler}
           label="Body measurements"
-          onPress={() => router.push("/profile/measurements" as Href)}
+          onPress={() => router.push("/profile/measurements")}
         />
       </View>
 
@@ -101,7 +101,7 @@ export default function ProfileScreen() {
           icon={Settings}
           label="Settings"
           value={summary.units}
-          onPress={() => router.push("/settings" as Href)}
+          onPress={() => router.push("/settings")}
         />
       </View>
 

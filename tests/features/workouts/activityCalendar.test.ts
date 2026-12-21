@@ -3,23 +3,14 @@ import {
   FULL_GRADIENT_EXERCISES,
   intensityAlpha,
   MIN_ALPHA,
-  withAlpha,
 } from "@/features/workouts/utils/activityCalendar";
+import { withAlpha } from "@/lib/color";
 
 const colors = {
   primary: "hsl(75 100% 60%)",
   primaryForeground: "hsl(76 100% 2.94%)",
   foreground: "hsl(60 8.3% 95.29%)",
 };
-
-describe("withAlpha", () => {
-  test("turns a space-separated hsl token into legacy hsla", () => {
-    expect(withAlpha("hsl(75 100% 60%)", 0.5)).toBe("hsla(75, 100%, 60%, 0.5)");
-    expect(withAlpha("hsl( 240 7.3% 8.04% )", 1)).toBe(
-      "hsla(240, 7.3%, 8.04%, 1)",
-    );
-  });
-});
 
 describe("intensityAlpha", () => {
   test("starts at the floor and saturates at the full-gradient count", () => {

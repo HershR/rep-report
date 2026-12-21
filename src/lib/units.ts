@@ -4,6 +4,17 @@ const KM_PER_MILE = 1.609344;
 const KG_PER_LB = 0.45359237;
 const CM_PER_INCH = 2.54;
 
+/**
+ * Unit for every body length (height and circumferences). It is the user's
+ * `heightUnit` setting; the alias says what a length function takes.
+ */
+export type LengthUnit = HeightUnit;
+
+/** Display text for a converted number: at most two decimals, no trailing zeros. */
+function roundedText(value: number): string {
+  return String(Number(value.toFixed(2)));
+}
+
 /** Digits with at most one decimal point: "12", "12.5", ".5", "12.". */
 const DECIMAL_PATTERN = /^(?:\d+\.?\d*|\.\d+)$/;
 
@@ -36,7 +47,7 @@ export function distanceToText(
   unit: DistanceUnit,
 ): string {
   if (valueInKm === null) return "";
-  return String(Number(toDisplayDistance(valueInKm, unit).toFixed(2)));
+  return roundedText(toDisplayDistance(valueInKm, unit));
 }
 
 export function textToMetricDistance(
@@ -60,7 +71,7 @@ export function weightToText(
   unit: WeightUnit,
 ): string {
   if (valueInKg === null) return "";
-  return String(Number(toDisplayWeight(valueInKg, unit).toFixed(2)));
+  return roundedText(toDisplayWeight(valueInKg, unit));
 }
 
 export function textToMetricWeight(
@@ -71,11 +82,12 @@ export function textToMetricWeight(
   return parsed === null ? null : toMetricWeight(parsed, unit);
 }
 
-export function toMetricHeight(value: number, unit: HeightUnit): number {
+export function toMetricLength(value: number, unit: LengthUnit): number {
   return unit === "in" ? value * CM_PER_INCH : value;
 }
 
-export function toDisplayHeightCm(
+/** A height as display text: "5 ft 10 in", or "177.8 cm". */
+export function formatHeight(
   valueInCm: number,
   heightUnit: HeightUnit,
 ): string {
@@ -86,34 +98,31 @@ export function toDisplayHeightCm(
     const inches = Number((totalInches - feet * 12).toFixed(1));
     return `${feet} ft ${inches} in`;
   }
-  return `${Number(valueInCm.toFixed(2))} cm`;
+  return `${roundedText(valueInCm)} cm`;
 }
 
 /**
  * Plain decimal cm/in for single-number length measurements (e.g. circumferences)
- * — unlike toDisplayHeightCm, never splits into feet+inches.
+ * — unlike formatHeight, never splits into feet+inches.
  */
-export function toDisplayLengthCm(
-  valueInCm: number,
-  unit: HeightUnit,
-): number {
+export function toDisplayLength(valueInCm: number, unit: LengthUnit): number {
   return unit === "in" ? valueInCm / CM_PER_INCH : valueInCm;
 }
 
 export function lengthToText(
   valueInCm: number | null,
-  unit: HeightUnit,
+  unit: LengthUnit,
 ): string {
   if (valueInCm === null) return "";
-  return String(Number(toDisplayLengthCm(valueInCm, unit).toFixed(2)));
+  return roundedText(toDisplayLength(valueInCm, unit));
 }
 
 export function textToMetricLength(
   text: string,
-  unit: HeightUnit,
+  unit: LengthUnit,
 ): number | null {
   const parsed = parseDecimal(text);
-  return parsed === null ? null : toMetricHeight(parsed, unit);
+  return parsed === null ? null : toMetricLength(parsed, unit);
 }
 
 /**
@@ -169,7 +178,7 @@ export function resolveDistanceText(
 /** Canonical cm for committed length text. See `resolveText`. */
 export function resolveLengthText(
   text: string,
-  unit: HeightUnit,
+  unit: LengthUnit,
   knownCm: readonly (number | null)[] = [],
 ): number | null {
   return resolveText(

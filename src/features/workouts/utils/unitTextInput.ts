@@ -42,20 +42,17 @@ export function beginUnitTextEdit(
 }
 
 /**
- * New text for the focused field. With `commitWhileTyping`, also returns the
- * value to commit when it differs from what was last committed, so a save that
- * happens with the field still focused sees what was typed.
+ * New text for the focused field, and the value to commit when it differs
+ * from what was last committed. Committing while typing means a save that
+ * happens with the field still focused (a button tap doesn't blur it, and a
+ * number pad has no return key) sees what was typed.
  */
 export function changeUnitText(
   editing: UnitTextEditing,
   raw: string,
   config: UnitTextConfig,
-  commitWhileTyping: boolean,
 ): { editing: UnitTextEditing; commit: { value: number | null } | null } {
   const text = config.formatText ? config.formatText(raw) : raw;
-  if (!commitWhileTyping) {
-    return { editing: { ...editing, text }, commit: null };
-  }
   const value = config.parse(text, editing.snapshot);
   if (value === editing.committed) {
     return { editing: { ...editing, text }, commit: null };

@@ -29,12 +29,11 @@ function typeInto(
   editing: UnitTextEditing,
   inputs: string[],
   config: UnitTextConfig,
-  commitWhileTyping: boolean,
 ): { editing: UnitTextEditing; commits: (number | null)[] } {
   const commits: (number | null)[] = [];
   let current = editing;
   for (const input of inputs) {
-    const next = changeUnitText(current, input, config, commitWhileTyping);
+    const next = changeUnitText(current, input, config);
     current = next.editing;
     if (next.commit) commits.push(next.commit.value);
   }
@@ -48,7 +47,7 @@ describe("unit text input (review M8)", () => {
     const editing = beginUnitTextEdit(60, poundsField);
     expect(editing.text).toBe("132.28");
 
-    const typed = typeInto(editing, ["132.2", "132.28"], poundsField, true);
+    const typed = typeInto(editing, ["132.2", "132.28"], poundsField);
     // The intermediate value is committed live, then the retyped one resolves
     // back to the exact snapshot.
     expect(typed.commits).toHaveLength(2);
@@ -72,32 +71,24 @@ describe("unit text input (review M8)", () => {
     expect(endUnitTextEdit(empty, null, durationField).commit).toBeNull();
 
     const filled = beginUnitTextEdit(90, durationField);
-    const cleared = typeInto(filled, [""], durationField, false);
-    expect(endUnitTextEdit(cleared.editing, 90, durationField).commit).toEqual({
-      value: null,
-    });
+    const cleared = typeInto(filled, [""], durationField);
+    expect(cleared.commits).toEqual([null]);
+    expect(
+      endUnitTextEdit(cleared.editing, 90, durationField).commit,
+    ).toBeNull();
   });
 
-  test("without live commits, the value is committed exactly once on leaving", () => {
+  test("values are committed while typing, and leaving does not commit the same value again", () => {
     const editing = beginUnitTextEdit(null, durationField);
-    const typed = typeInto(editing, ["1", "13", "130"], durationField, false);
-    expect(typed.commits).toEqual([]);
-    expect(typed.editing.text).toBe("1:30");
-    expect(endUnitTextEdit(typed.editing, null, durationField).commit).toEqual({
-      value: 90,
-    });
-  });
-
-  test("with live commits, leaving does not commit the same value again", () => {
-    const editing = beginUnitTextEdit(null, durationField);
-    const typed = typeInto(editing, ["1", "13", "130"], durationField, true);
+    const typed = typeInto(editing, ["1", "13", "130"], durationField);
     expect(typed.commits).toEqual([1, 13, 90]);
+    expect(typed.editing.text).toBe("1:30");
     expect(endUnitTextEdit(typed.editing, 13, durationField).commit).toBeNull();
   });
 
   test("the committed text stays shown until the stored value moves (review L10)", () => {
     const editing = beginUnitTextEdit(null, durationField);
-    const typed = typeInto(editing, ["130"], durationField, false);
+    const typed = typeInto(editing, ["130"], durationField);
     const ended = endUnitTextEdit(typed.editing, null, durationField);
     expect(ended.settled).toEqual({ basis: null, value: 90 });
 
@@ -114,7 +105,7 @@ describe("unit text input (review M8)", () => {
 
   test("while focused the field shows exactly what was typed", () => {
     const editing = beginUnitTextEdit(60, poundsField);
-    const typed = typeInto(editing, ["13"], poundsField, false);
+    const typed = typeInto(editing, ["13"], poundsField);
     expect(unitTextDisplay(typed.editing, null, 60, poundsField)).toBe("13");
   });
 });

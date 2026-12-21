@@ -19,7 +19,7 @@ import type { DistanceUnit, WeightUnit } from "@/db/schema";
 import { useUnitTextInput } from "@/features/workouts/hooks/useUnitTextInput";
 import type {
   SetValuesPatch,
-  WorkoutSessionSet,
+  WorkoutEditorSet,
 } from "@/features/workouts/types";
 import {
   formatDurationInput,
@@ -34,7 +34,7 @@ const TABULAR = { fontVariant: ["tabular-nums" as const] };
 
 type WorkoutSetRowProps = {
   index: number;
-  workoutSet: WorkoutSessionSet;
+  workoutSet: WorkoutEditorSet;
   isCardio: boolean;
   /** First not-yet-completed set in the session - the one you are on. */
   isCurrent?: boolean;
@@ -106,7 +106,6 @@ export function WorkoutSetRow({
     toText: secondsToDurationDisplay,
     parse: parseDurationText,
     formatText: formatDurationInput,
-    commitWhileTyping: true,
     onCommit: (value) =>
       onEditValues(workoutSet.id, { durationSeconds: value }),
   });
@@ -115,7 +114,6 @@ export function WorkoutSetRow({
     toText: (km) => distanceToText(km, distanceUnit),
     parse: (text, snapshot) =>
       resolveDistanceText(text, distanceUnit, [snapshot]),
-    commitWhileTyping: true,
     onCommit: (value) => onEditValues(workoutSet.id, { distance: value }),
   });
 

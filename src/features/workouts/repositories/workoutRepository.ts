@@ -47,21 +47,23 @@ export type { WorkoutDailyTotal, WorkoutVolumePoint };
 /** A session row without its exercises, as a write to the session returns it. */
 export type WorkoutSessionSummary = Omit<WorkoutSessionDetails, "exercises">;
 
-/** A session-exercise row without its exercise or sets. */
-export type WorkoutSessionExerciseRow = Omit<WorkoutSessionExerciseWithDetails, "exercise" | "sets">;
-
 /**
  * Every session matching `where` (a condition on `workout_sessions`), newest
  * first, with its exercises and sets in order. Three queries however many
  * sessions match: the children are read through a join on the same condition
  * and grouped here, rather than a round of queries per session.
  */
-async function hydrateSessions(where: SQL | undefined): Promise<WorkoutSessionDetails[]> {
+async function hydrateSessions(
+  where: SQL | undefined,
+): Promise<WorkoutSessionDetails[]> {
   const sessions = await db
     .select()
     .from(workoutSessions)
     .where(where)
-    .orderBy(desc(workoutSessions.completedAt), desc(workoutSessions.startedAt));
+    .orderBy(
+      desc(workoutSessions.completedAt),
+      desc(workoutSessions.startedAt),
+    );
   if (sessions.length === 0) return [];
 
   const exerciseRows = await db
@@ -70,7 +72,10 @@ async function hydrateSessions(where: SQL | undefined): Promise<WorkoutSessionDe
       exercise: getTableColumns(exercises),
     })
     .from(workoutSessionExercises)
-    .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSessionExercises.workoutSessionId))
+    .innerJoin(
+      workoutSessions,
+      eq(workoutSessions.id, workoutSessionExercises.workoutSessionId),
+    )
     .innerJoin(exercises, eq(exercises.id, workoutSessionExercises.exerciseId))
     .where(where)
     .orderBy(asc(workoutSessionExercises.orderIndex));
@@ -82,7 +87,10 @@ async function hydrateSessions(where: SQL | undefined): Promise<WorkoutSessionDe
           .from(workoutSets)
           .innerJoin(
             workoutSessionExercises,
-            eq(workoutSessionExercises.id, workoutSets.workoutSessionExerciseId),
+            eq(
+              workoutSessionExercises.id,
+              workoutSets.workoutSessionExerciseId,
+            ),
           )
           .innerJoin(
             workoutSessions,
@@ -92,20 +100,30 @@ async function hydrateSessions(where: SQL | undefined): Promise<WorkoutSessionDe
           .orderBy(asc(workoutSets.orderIndex))
       : [];
 
-  const exercisesBySession = groupBy(exerciseRows, (row) => row.sessionExercise.workoutSessionId);
-  const setsByExercise = groupBy(setRows, (row) => row.workoutSessionExerciseId);
+  const exercisesBySession = groupBy(
+    exerciseRows,
+    (row) => row.sessionExercise.workoutSessionId,
+  );
+  const setsByExercise = groupBy(
+    setRows,
+    (row) => row.workoutSessionExerciseId,
+  );
 
   return sessions.map((session) => ({
     ...session,
-    exercises: (exercisesBySession.get(session.id) ?? []).map(({ sessionExercise, exercise }) => ({
-      ...sessionExercise,
-      exercise: mapRowToExercise(exercise),
-      sets: setsByExercise.get(sessionExercise.id) ?? [],
-    })),
+    exercises: (exercisesBySession.get(session.id) ?? []).map(
+      ({ sessionExercise, exercise }) => ({
+        ...sessionExercise,
+        exercise: mapRowToExercise(exercise),
+        sets: setsByExercise.get(sessionExercise.id) ?? [],
+      }),
+    ),
   }));
 }
 
-async function hydrateWorkoutSession(sessionId: string): Promise<WorkoutSessionDetails | null> {
+async function hydrateWorkoutSession(
+  sessionId: string,
+): Promise<WorkoutSessionDetails | null> {
   const [session] = await hydrateSessions(eq(workoutSessions.id, sessionId));
   return session ?? null;
 }
@@ -168,7 +186,10 @@ async function loadSessionSeed(sessionId: string): Promise<SessionSeed> {
       ),
     )
     .orderBy(asc(workoutSets.orderIndex));
-  const setsByExercise = groupBy(setRows, (row) => row.workoutSessionExerciseId);
+  const setsByExercise = groupBy(
+    setRows,
+    (row) => row.workoutSessionExerciseId,
+  );
 
   return exerciseRows.map((row) => ({
     exerciseId: row.exerciseId,
@@ -268,12 +289,20 @@ async function requireActiveSession(): Promise<WorkoutSessionDetails> {
   return session;
 }
 
-export async function getWorkoutSessionById(id: string): Promise<WorkoutSession | null> {
-  const [row] = await db.select().from(workoutSessions).where(eq(workoutSessions.id, id)).limit(1);
+async function getWorkoutSessionById(
+  id: string,
+): Promise<WorkoutSession | null> {
+  const [row] = await db
+    .select()
+    .from(workoutSessions)
+    .where(eq(workoutSessions.id, id))
+    .limit(1);
   return row ?? null;
 }
 
-export async function getCompletedWorkoutsByDate(date: string): Promise<WorkoutSessionDetails[]> {
+export async function getCompletedWorkoutsByDate(
+  date: string,
+): Promise<WorkoutSessionDetails[]> {
   const startLocal = new Date(`${date}T00:00:00`);
   const endLocal = new Date(`${date}T23:59:59.999`);
   const startUtcIso = startLocal.toISOString();
@@ -302,7 +331,9 @@ const completedSession = and(
 );
 
 /** Completed sessions and their exercises per local calendar day. */
-export async function getCompletedWorkoutDailyTotals(): Promise<WorkoutDailyTotal[]> {
+export async function getCompletedWorkoutDailyTotals(): Promise<
+  WorkoutDailyTotal[]
+> {
   const sessions = await db
     .select({
       completedAt: workoutSessions.completedAt,
@@ -408,7 +439,10 @@ export async function getCompletedWorkoutVolumeTotals(opts?: {
   const sessions = await db
     .select({
       completedAt: workoutSessions.completedAt,
-      volumeKg: sql<number>`sum(${workoutSets.weight} * ${workoutSets.reps})`.mapWith(Number),
+      volumeKg:
+        sql<number>`sum(${workoutSets.weight} * ${workoutSets.reps})`.mapWith(
+          Number,
+        ),
     })
     .from(workoutSessions)
     .innerJoin(
@@ -425,7 +459,11 @@ export async function getCompletedWorkoutVolumeTotals(opts?: {
         isNotNull(workoutSets.reps),
       ),
     )
-    .where(since ? and(completedSession, gte(workoutSessions.completedAt, since)) : completedSession)
+    .where(
+      since
+        ? and(completedSession, gte(workoutSessions.completedAt, since))
+        : completedSession,
+    )
     .groupBy(workoutSessions.id);
   return bucketDailyVolume(
     sessions.flatMap(({ completedAt, volumeKg }) =>
@@ -434,7 +472,9 @@ export async function getCompletedWorkoutVolumeTotals(opts?: {
   );
 }
 
-export async function getWorkoutSessionDetailsById(id: string): Promise<WorkoutSessionDetails | null> {
+export async function getWorkoutSessionDetailsById(
+  id: string,
+): Promise<WorkoutSessionDetails | null> {
   return hydrateWorkoutSession(id);
 }
 
@@ -469,7 +509,9 @@ export async function startWorkout(input?: {
 }
 
 /** Starts a new workout pre-filled from a completed one. Same rule as `startWorkout`. */
-export async function repeatWorkout(sourceSessionId: string): Promise<WorkoutSessionDetails> {
+export async function repeatWorkout(
+  sourceSessionId: string,
+): Promise<WorkoutSessionDetails> {
   const existing = await getActiveWorkoutSession();
   if (existing) return existing;
 
@@ -509,7 +551,12 @@ export async function finishWorkout(
     const session = tx
       .select({ startedAt: workoutSessions.startedAt })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.id, sessionId), eq(workoutSessions.status, "active")))
+      .where(
+        and(
+          eq(workoutSessions.id, sessionId),
+          eq(workoutSessions.status, "active"),
+        ),
+      )
       .get();
     if (!session) throw new Error("No workout in progress with that id");
 
@@ -550,7 +597,9 @@ export async function finishWorkout(
       }
 
       if (emptyIds.length === exerciseIds.length) {
-        tx.delete(workoutSessions).where(eq(workoutSessions.id, sessionId)).run();
+        tx.delete(workoutSessions)
+          .where(eq(workoutSessions.id, sessionId))
+          .run();
         return "discarded";
       }
     }
@@ -561,7 +610,9 @@ export async function finishWorkout(
         completedAt,
         durationSeconds: Math.max(
           0,
-          Math.floor((Date.parse(completedAt) - Date.parse(session.startedAt)) / 1000),
+          Math.floor(
+            (Date.parse(completedAt) - Date.parse(session.startedAt)) / 1000,
+          ),
         ),
         updatedAt: completedAt,
       })
@@ -579,13 +630,16 @@ export type CompletedWorkoutDraft = {
   completedAt: string | null;
   /** In display order. */
   exercises: {
-    /** The existing row to keep, or null for an exercise added in this edit. */
-    id: string | null;
+    /**
+     * The existing row to keep. Any id the workout doesn't have (the editor's
+     * draft ids for rows added in this edit) is saved as a new row.
+     */
+    id: string;
     exerciseId: string;
     notes: string | null;
-    /** In display order. */
+    /** In display order; ids as for the exercise. */
     sets: {
-      id: string | null;
+      id: string;
       reps: number | null;
       weight: number | null;
       durationSeconds: number | null;
@@ -612,7 +666,10 @@ export async function saveCompletedWorkout(
   const timestamp = nowUtc();
 
   const existingExercises = await db
-    .select({ id: workoutSessionExercises.id, createdAt: workoutSessionExercises.createdAt })
+    .select({
+      id: workoutSessionExercises.id,
+      createdAt: workoutSessionExercises.createdAt,
+    })
     .from(workoutSessionExercises)
     .where(eq(workoutSessionExercises.workoutSessionId, sessionId));
   const existingSets =
@@ -628,12 +685,14 @@ export async function saveCompletedWorkout(
           )
       : [];
   // Only ids that already belong to this session are reused; anything else
-  // (a client-side temp id, a stray id from elsewhere) becomes a fresh row.
+  // (the editor's draft ids, a stray id from elsewhere) becomes a fresh row.
   const createdAtById = new Map(
-    [...existingExercises, ...existingSets].map((row) => [row.id, row.createdAt] as const),
+    [...existingExercises, ...existingSets].map(
+      (row) => [row.id, row.createdAt] as const,
+    ),
   );
-  const keepOrCreate = (id: string | null) =>
-    id !== null && createdAtById.has(id) ? id : createUuid();
+  const keepOrCreate = (id: string) =>
+    createdAtById.has(id) ? id : createUuid();
 
   const exerciseRows: (typeof workoutSessionExercises.$inferInsert)[] = [];
   const setRows: (typeof workoutSets.$inferInsert)[] = [];
@@ -669,7 +728,9 @@ export async function saveCompletedWorkout(
   const durationSeconds = draft.completedAt
     ? Math.max(
         0,
-        Math.floor((Date.parse(draft.completedAt) - Date.parse(draft.startedAt)) / 1000),
+        Math.floor(
+          (Date.parse(draft.completedAt) - Date.parse(draft.startedAt)) / 1000,
+        ),
       )
     : null;
 
@@ -738,7 +799,12 @@ function sessionIsActive(sessionId: string): SQL {
     db
       .select({ id: workoutSessions.id })
       .from(workoutSessions)
-      .where(and(eq(workoutSessions.id, sessionId), eq(workoutSessions.status, "active"))),
+      .where(
+        and(
+          eq(workoutSessions.id, sessionId),
+          eq(workoutSessions.status, "active"),
+        ),
+      ),
   );
 }
 
@@ -747,7 +813,10 @@ function activeSessionExerciseIds(sessionId: string) {
   return db
     .select({ id: workoutSessionExercises.id })
     .from(workoutSessionExercises)
-    .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSessionExercises.workoutSessionId))
+    .innerJoin(
+      workoutSessions,
+      eq(workoutSessions.id, workoutSessionExercises.workoutSessionId),
+    )
     .where(
       and(
         eq(workoutSessionExercises.workoutSessionId, sessionId),
@@ -763,7 +832,9 @@ export async function renameWorkoutSession(
   const [row] = await db
     .update(workoutSessions)
     .set({ name: name.trim() || "Workout", updatedAt: nowUtc() })
-    .where(and(eq(workoutSessions.id, id), eq(workoutSessions.status, "active")))
+    .where(
+      and(eq(workoutSessions.id, id), eq(workoutSessions.status, "active")),
+    )
     .returning();
   if (!row) throw notInActiveWorkout("That workout");
   return row;
@@ -777,7 +848,12 @@ export async function renameWorkoutSession(
 export async function cancelWorkout(sessionId: string): Promise<void> {
   await db
     .delete(workoutSessions)
-    .where(and(eq(workoutSessions.id, sessionId), eq(workoutSessions.status, "active")));
+    .where(
+      and(
+        eq(workoutSessions.id, sessionId),
+        eq(workoutSessions.status, "active"),
+      ),
+    );
 }
 
 export async function addExerciseToWorkout(input: {
@@ -805,7 +881,10 @@ export async function addExerciseToWorkout(input: {
         eq(workoutSessionExercises.workoutSessionId, workoutSessions.id),
       )
       .where(
-        and(eq(workoutSessions.id, input.workoutSessionId), eq(workoutSessions.status, "active")),
+        and(
+          eq(workoutSessions.id, input.workoutSessionId),
+          eq(workoutSessions.status, "active"),
+        ),
       )
       .groupBy(workoutSessions.id)
       .get();
@@ -848,7 +927,10 @@ export async function removeExerciseFromWorkout(
 }
 
 export async function addSetToWorkout(
-  input: { workoutSessionId: string; workoutSessionExerciseId: string } & WorkoutSetInput,
+  input: {
+    workoutSessionId: string;
+    workoutSessionExerciseId: string;
+  } & WorkoutSetInput,
 ): Promise<WorkoutSessionSet> {
   const timestamp = nowUtc();
 
@@ -859,8 +941,14 @@ export async function addSetToWorkout(
     const target = tx
       .select({ maxIndex: max(workoutSets.orderIndex) })
       .from(workoutSessionExercises)
-      .innerJoin(workoutSessions, eq(workoutSessions.id, workoutSessionExercises.workoutSessionId))
-      .leftJoin(workoutSets, eq(workoutSets.workoutSessionExerciseId, workoutSessionExercises.id))
+      .innerJoin(
+        workoutSessions,
+        eq(workoutSessions.id, workoutSessionExercises.workoutSessionId),
+      )
+      .leftJoin(
+        workoutSets,
+        eq(workoutSets.workoutSessionExerciseId, workoutSessionExercises.id),
+      )
       .where(
         and(
           eq(workoutSessionExercises.id, input.workoutSessionExerciseId),
@@ -903,16 +991,23 @@ export async function updateSet(
     .set({
       ...(input.reps !== undefined ? { reps: input.reps } : {}),
       ...(input.weight !== undefined ? { weight: input.weight } : {}),
-      ...(input.durationSeconds !== undefined ? { durationSeconds: input.durationSeconds } : {}),
+      ...(input.durationSeconds !== undefined
+        ? { durationSeconds: input.durationSeconds }
+        : {}),
       ...(input.distance !== undefined ? { distance: input.distance } : {}),
-      ...(input.isCompleted !== undefined ? { isCompleted: input.isCompleted } : {}),
+      ...(input.isCompleted !== undefined
+        ? { isCompleted: input.isCompleted }
+        : {}),
       ...(input.setType !== undefined ? { setType: input.setType } : {}),
       updatedAt: nowUtc(),
     })
     .where(
       and(
         eq(workoutSets.id, setId),
-        inArray(workoutSets.workoutSessionExerciseId, activeSessionExerciseIds(workoutSessionId)),
+        inArray(
+          workoutSets.workoutSessionExerciseId,
+          activeSessionExerciseIds(workoutSessionId),
+        ),
       ),
     )
     .returning();
@@ -920,46 +1015,23 @@ export async function updateSet(
   return row;
 }
 
-export async function deleteSet(workoutSessionId: string, setId: string): Promise<void> {
+export async function deleteSet(
+  workoutSessionId: string,
+  setId: string,
+): Promise<void> {
   const [removed] = await db
     .delete(workoutSets)
     .where(
       and(
         eq(workoutSets.id, setId),
-        inArray(workoutSets.workoutSessionExerciseId, activeSessionExerciseIds(workoutSessionId)),
+        inArray(
+          workoutSets.workoutSessionExerciseId,
+          activeSessionExerciseIds(workoutSessionId),
+        ),
       ),
     )
     .returning({ id: workoutSets.id });
   if (!removed) throw notInActiveWorkout("That set");
-}
-
-export async function updateWorkoutExerciseNotes(
-  workoutSessionId: string,
-  workoutSessionExerciseId: string,
-  notes: string | null,
-): Promise<WorkoutSessionExerciseRow> {
-  const [row] = await db
-    .update(workoutSessionExercises)
-    .set({ notes, updatedAt: nowUtc() })
-    .where(
-      and(
-        eq(workoutSessionExercises.id, workoutSessionExerciseId),
-        eq(workoutSessionExercises.workoutSessionId, workoutSessionId),
-        sessionIsActive(workoutSessionId),
-      ),
-    )
-    .returning();
-  if (!row) throw notInActiveWorkout("That exercise");
-  return row;
-}
-
-export async function ensureWorkoutIsActive(workoutSessionId: string): Promise<boolean> {
-  const [row] = await db
-    .select()
-    .from(workoutSessions)
-    .where(and(eq(workoutSessions.id, workoutSessionId), eq(workoutSessions.status, "active")))
-    .limit(1);
-  return Boolean(row);
 }
 
 /**
@@ -969,5 +1041,7 @@ export async function ensureWorkoutIsActive(workoutSessionId: string): Promise<b
 export async function deleteWorkoutSession(id: string): Promise<void> {
   await db
     .delete(workoutSessions)
-    .where(and(eq(workoutSessions.id, id), ne(workoutSessions.status, "active")));
+    .where(
+      and(eq(workoutSessions.id, id), ne(workoutSessions.status, "active")),
+    );
 }

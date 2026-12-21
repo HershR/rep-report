@@ -1,5 +1,5 @@
 import type { WeightUnit } from "@/db/schema";
-import type { WorkoutSessionExerciseWithDetails } from "@/features/workouts/types";
+import type { WorkoutEditorExercise } from "@/features/workouts/types";
 import { findSetLocation } from "@/features/workouts/utils/findSet";
 import { parseDecimal, resolveWeightText, weightToText } from "@/lib/units";
 
@@ -46,7 +46,7 @@ function repsToText(reps: number | null): string {
 }
 
 export function buildSetEntryTarget(
-  exercises: readonly WorkoutSessionExerciseWithDetails[],
+  exercises: readonly WorkoutEditorExercise[],
   setId: string,
   field: SetEntryField,
   weightUnit: WeightUnit,
