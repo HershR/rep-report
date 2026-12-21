@@ -56,7 +56,7 @@ Future versions may add:
 - Supersets.
 - RPE/RIR tracking.
 
-Out of scope while the app is offline-only (see §27 and the non-goals in CLAUDE.md):
+Out of scope while the app is offline-only (see §27 and the non-goals in AGENTS.md):
 
 - Cloud sync.
 - User accounts.
