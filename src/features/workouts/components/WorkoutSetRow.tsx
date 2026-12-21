@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import type { DistanceUnit, WeightUnit } from "@/db/schema";
-import { useUnitTextInput } from "@/features/workouts/hooks/useUnitTextInput";
+import { useUnitTextInput } from "@/hooks/useUnitTextInput";
 import type {
   SetValuesPatch,
   WorkoutEditorSet,
@@ -25,7 +25,7 @@ import {
   formatDurationInput,
   parseDurationText,
   secondsToDurationDisplay,
-} from "@/features/workouts/utils/durationInput";
+} from "@/lib/durationInput";
 import type { SetEntryField } from "@/features/workouts/utils/setEntry";
 import { distanceToText, resolveDistanceText, weightToText } from "@/lib/units";
 

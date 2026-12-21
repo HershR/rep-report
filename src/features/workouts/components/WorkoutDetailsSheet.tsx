@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/sheet";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
-import { useUnitTextInput } from "@/features/workouts/hooks/useUnitTextInput";
+import { useUnitTextInput } from "@/hooks/useUnitTextInput";
 import type { WorkoutDetailFormValues } from "@/features/workouts/types";
 import { parseDecimal } from "@/lib/units";
 

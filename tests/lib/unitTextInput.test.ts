@@ -2,7 +2,7 @@ import {
   parseDurationText,
   formatDurationInput,
   secondsToDurationDisplay,
-} from "@/features/workouts/utils/durationInput";
+} from "@/lib/durationInput";
 import {
   beginUnitTextEdit,
   changeUnitText,
@@ -10,7 +10,7 @@ import {
   unitTextDisplay,
   type UnitTextConfig,
   type UnitTextEditing,
-} from "@/features/workouts/utils/unitTextInput";
+} from "@/lib/unitTextInput";
 import { resolveWeightText, weightToText } from "@/lib/units";
 
 const poundsField: UnitTextConfig = {
