@@ -2,7 +2,7 @@
   "expo": {
     "name": "Rep Report",
     "slug": "RepReport",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "orientation": "portrait",
     "icon": "./src/assets/images/icon.png",
     "scheme": "rep-report",
