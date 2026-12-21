@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import { chartKeys } from "@/features/charts/queryKeys";
+import { exerciseKeys } from "@/features/exercises/queryKeys";
 import { personalRecordKeys } from "@/features/personal-records/queryKeys";
 import { workoutKeys } from "@/features/workouts/queryKeys";
 
@@ -18,6 +19,9 @@ function workoutDerivedQueryKeys() {
     workoutKeys.activity(),
     personalRecordKeys.all(),
     chartKeys.all(),
+    // Exercises used in a workout belong to the library; deleting the last
+    // workout that used one can take it out.
+    exerciseKeys.library(),
   ] as const;
 }
 

@@ -187,6 +187,7 @@ function AppNavigator({ onReady }: { onReady: () => void }) {
         <Stack.Screen name="workout/template/[templateId]" />
         <Stack.Screen name="exercise/new" />
         <Stack.Screen name="exercise/[exerciseId]" />
+        <Stack.Screen name="exercise/edit/[exerciseId]" />
         <Stack.Screen name="settings" />
         <Stack.Screen name="profile/weight-history" />
         <Stack.Screen name="profile/height-history" />

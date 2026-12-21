@@ -123,6 +123,12 @@ export const exercises = sqliteTable(
     trackingType: text("tracking_type", { enum: TRACKING_TYPES })
       .notNull()
       .default("weight_reps"),
+    /**
+     * Set when a custom exercise the user deleted is still referenced by logged
+     * workouts (the foreign keys are RESTRICT): it stays for that history but
+     * leaves search, Saved and the exercise pickers. NULL for everything else.
+     */
+    archivedAt: text("archived_at"),
     ...timestampColumns,
   },
   (table) => [

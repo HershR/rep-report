@@ -74,8 +74,13 @@ function addExercise(id: string, lists: Lists, wgerId: number | null = null) {
   );
 }
 
+/** Applies 0006 alone; later migrations have their own tests. */
 function migrate() {
-  expect(runMigrations(executor, loadAppMigrations())).toEqual([TAG]);
+  const migrations = loadAppMigrations();
+  const index = migrations.findIndex((m) => m.tag === TAG);
+  expect(runMigrations(executor, migrations.slice(0, index + 1))).toEqual([
+    TAG,
+  ]);
 }
 
 type Row = {

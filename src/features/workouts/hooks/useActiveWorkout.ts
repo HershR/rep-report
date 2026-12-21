@@ -14,6 +14,8 @@ import {
   getActiveWorkoutSession,
   removeExerciseFromWorkout,
   renameWorkoutSession,
+  restoreSet,
+  restoreWorkoutExercise,
   startWorkout,
   updateSet,
 } from "@/features/workouts/repositories/workoutRepository";
@@ -21,6 +23,8 @@ import { invalidateWorkoutDerivedQueries } from "@/features/workouts/hooks/inval
 import { workoutKeys } from "@/features/workouts/queryKeys";
 import type {
   WorkoutSessionDetails,
+  WorkoutSessionExerciseWithDetails,
+  WorkoutSessionSet,
   WorkoutSetInput,
 } from "@/features/workouts/types";
 import {
@@ -28,6 +32,7 @@ import {
   withoutExercise,
   withoutSet,
   withSet,
+  withSetValues,
 } from "@/features/workouts/utils/activeWorkoutCache";
 
 /** The workout in progress as currently cached (what the screen shows). */
@@ -206,6 +211,13 @@ export function useActiveWorkoutActions() {
     mutationFn: (
       input: { workoutSessionId: string; setId: string } & WorkoutSetInput,
     ) => updateSet(input.workoutSessionId, input.setId, input),
+    // Shown before the write lands, so a tick or a typed value never sits on
+    // the old value for a round trip. A refused write re-reads the workout.
+    onMutate: ({ workoutSessionId, setId, ...values }) => {
+      patchActiveWorkoutCache(queryClient, workoutSessionId, (session) =>
+        withSetValues(session, setId, values),
+      );
+    },
     onSuccess: (set, input) => {
       patchActiveWorkoutCache(queryClient, input.workoutSessionId, (session) =>
         withSet(session, set),
@@ -225,6 +237,33 @@ export function useActiveWorkoutActions() {
     onError: () => resyncActiveWorkout(queryClient),
   });
 
+  // Undo for a delete: puts the row back as the delete found it.
+  const restoreSetMutation = useMutation({
+    mutationFn: (input: { workoutSessionId: string; set: WorkoutSessionSet }) =>
+      restoreSet(input.workoutSessionId, input.set),
+    onSuccess: (set, input) => {
+      patchActiveWorkoutCache(queryClient, input.workoutSessionId, (session) =>
+        withSet(session, set),
+      );
+    },
+    onError: () => resyncActiveWorkout(queryClient),
+  });
+
+  const restoreExerciseMutation = useMutation({
+    mutationFn: (input: {
+      workoutSessionId: string;
+      exercise: WorkoutSessionExerciseWithDetails;
+    }) => restoreWorkoutExercise(input.workoutSessionId, input.exercise),
+    onSuccess: (exercise) => {
+      patchActiveWorkoutCache(
+        queryClient,
+        exercise.workoutSessionId,
+        (session) => withExercise(session, exercise),
+      );
+    },
+    onError: () => resyncActiveWorkout(queryClient),
+  });
+
   return {
     startWorkout: startMutation.mutateAsync,
     renameWorkout: renameMutation.mutateAsync,
@@ -235,6 +274,8 @@ export function useActiveWorkoutActions() {
     removeExerciseFromWorkout: removeExerciseMutation.mutateAsync,
     updateSet: updateSetMutation.mutateAsync,
     deleteSet: deleteSetMutation.mutateAsync,
+    restoreSet: restoreSetMutation.mutateAsync,
+    restoreExercise: restoreExerciseMutation.mutateAsync,
     isSaving:
       startMutation.isPending ||
       renameMutation.isPending ||

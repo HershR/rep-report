@@ -52,6 +52,7 @@ function exercise(
       secondaryMuscles: [],
       imageUrl: null,
       isFavorite: false,
+      archivedAt: null,
       source: "custom",
       trackingType: "weight_reps",
       createdAt: T,

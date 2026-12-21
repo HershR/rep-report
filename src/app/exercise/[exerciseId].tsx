@@ -8,6 +8,7 @@ import {
 } from "@/components/common";
 import { Text } from "@/components/ui/text";
 import { AddToWorkoutFooter } from "@/features/exercises/components/detail/AddToWorkoutFooter";
+import { DeleteCustomExerciseButton } from "@/features/exercises/components/detail/DeleteCustomExerciseButton";
 import { ExerciseDetailHeader } from "@/features/exercises/components/detail/ExerciseDetailHeader";
 import { ExerciseDetailTabs } from "@/features/exercises/components/detail/ExerciseDetailTabs";
 import { ExerciseRecordStrip } from "@/features/exercises/components/detail/ExerciseRecordStrip";
@@ -19,6 +20,7 @@ import {
 } from "@/features/exercises/hooks/useExerciseDetail";
 import { useExerciseSavedState } from "@/features/exercises/hooks/useExerciseSavedState";
 import { useTrackingTypePicker } from "@/features/exercises/hooks/useExerciseTrackingType";
+import { isEditableCustomExercise } from "@/features/exercises/utils/exerciseDetail";
 import { useExercisePersonalRecords } from "@/features/personal-records/hooks/usePersonalRecords";
 import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 
@@ -46,13 +48,20 @@ export default function ExerciseDetailScreen() {
   );
   const { weightUnit } = useAppSettings();
   const isCustom = exercise?.kind === "local" && exercise.source === "custom";
+  const isEditable = isEditableCustomExercise(exercise);
+  /** A deleted custom exercise kept for logged workouts: history only. */
+  const isArchived = exercise?.kind === "local" && exercise.archivedAt !== null;
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)/search");
+  };
 
   return (
     <CustomScreen
       scroll
       contentContainerStyle={{ paddingBottom: 16 }}
       stickyFooter={
-        exercise ? (
+        exercise && !isArchived ? (
           <AddToWorkoutFooter
             hasActiveWorkout={hasActiveWorkout}
             disabled={!isReady}
@@ -69,6 +78,15 @@ export default function ExerciseDetailScreen() {
             ? { isSaved, disabled: !canSave, onToggle: toggleSaved }
             : null
         }
+        onEdit={
+          isEditable && localExerciseId
+            ? () =>
+                router.push({
+                  pathname: "/exercise/edit/[exerciseId]",
+                  params: { exerciseId: localExerciseId },
+                })
+            : undefined
+        }
       />
 
       <Text variant="screenTitle" className="mt-1 text-[27px] leading-tight">
@@ -76,6 +94,12 @@ export default function ExerciseDetailScreen() {
       </Text>
 
       {exercise ? <ExerciseTags exercise={exercise} /> : null}
+
+      {isArchived ? (
+        <Text variant="meta" className="mt-2">
+          DELETED · KEPT FOR YOUR LOGGED WORKOUTS
+        </Text>
+      ) : null}
 
       {isLoading ? <LoadingState className="mt-4" /> : null}
 
@@ -111,7 +135,15 @@ export default function ExerciseDetailScreen() {
           records={records}
           recordsLoading={recordsLoading}
           weightUnit={weightUnit}
-          onChangeTrackingType={onChangeTrackingType}
+          onChangeTrackingType={isArchived ? null : onChangeTrackingType}
+        />
+      ) : null}
+
+      {exercise && isEditable && localExerciseId ? (
+        <DeleteCustomExerciseButton
+          exerciseId={localExerciseId}
+          name={exercise.name}
+          onDeleted={leave}
         />
       ) : null}
     </CustomScreen>

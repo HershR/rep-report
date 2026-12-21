@@ -106,6 +106,7 @@ describe("readMigrations", () => {
       "0004_many_warbird",
       "0005_sturdy_master_mold",
       "0006_canonical_exercise_names",
+      "0007_archived_exercises",
     ]);
     // Strictly increasing `when`, or the "newer than last applied" filter skips some.
     const millis = migrations.map((m) => m.folderMillis);

@@ -31,8 +31,12 @@ export default function SearchScreen() {
 
       <ExerciseSearchResults
         results={search.results}
+        rows={search.rows}
+        hasLocalMatches={search.hasLocalMatches}
         emptyState={search.emptyState}
         onToggleFavorite={search.toggleFavorite}
+        onToggleLocalFavorite={search.toggleLocalFavorite}
+        onShowAllLocal={search.showAllLocal}
         onClearFilters={search.clearFilters}
         onOpenExercise={(exercise) =>
           router.push({
@@ -41,6 +45,12 @@ export default function SearchScreen() {
               exerciseId: String(exercise.wgerExerciseId),
               source: "wger",
             },
+          })
+        }
+        onOpenLocalExercise={(exercise) =>
+          router.push({
+            pathname: "/exercise/[exerciseId]",
+            params: { exerciseId: exercise.id, source: "local" },
           })
         }
         onCreateCustom={(initialName) =>

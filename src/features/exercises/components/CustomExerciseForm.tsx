@@ -5,6 +5,7 @@ import {
   useWatch,
   type FieldErrors,
 } from "react-hook-form";
+import { useState } from "react";
 import { View } from "react-native";
 import { z } from "zod";
 
@@ -26,6 +27,15 @@ import { WGER_FILTER_OPTIONS } from "@/services/wger/mappers";
 /** The same names Search filters on and saved WGER exercises store. */
 function optionNames(options: readonly ExerciseFilterOption[]): string[] {
   return Array.from(new Set(options.map((option) => option.name)));
+}
+
+/**
+ * The options with any already-chosen name they lack put first, so editing an
+ * exercise saved under an older name still shows (and can clear) it.
+ */
+function withChosen(options: readonly string[], chosen: readonly string[]) {
+  const extra = chosen.filter((name) => name && !options.includes(name));
+  return extra.length > 0 ? [...new Set(extra), ...options] : options;
 }
 
 const CATEGORY_OPTIONS = optionNames(WGER_FILTER_OPTIONS.categoryIds);
@@ -51,7 +61,11 @@ export type CustomExerciseFormValues = Omit<
 > & { trackingType: TrackingType };
 
 type CustomExerciseFormProps = {
+  /** A new exercise's name, typed in Search before getting here. */
   initialName?: string;
+  /** An existing exercise to edit; read once, on mount. */
+  initialValues?: CustomExerciseFormValues;
+  submitLabel?: string;
   isSaving?: boolean;
   onSave: (value: CustomExerciseFormValues) => void;
 };
@@ -64,6 +78,8 @@ function getErrorMessage(
 
 export function CustomExerciseForm({
   initialName,
+  initialValues,
+  submitLabel = "Create exercise",
   isSaving = false,
   onSave,
 }: CustomExerciseFormProps) {
@@ -73,7 +89,7 @@ export function CustomExerciseForm({
     formState: { errors },
   } = useForm<CustomExerciseFormFields>({
     resolver: zodResolver(customExerciseFormSchema),
-    defaultValues: {
+    defaultValues: initialValues ?? {
       name: initialName ?? "",
       description: "",
       category: "",
@@ -83,6 +99,19 @@ export function CustomExerciseForm({
       trackingType: null,
     },
   });
+  // From the values loaded, not the live ones, so chips don't jump around.
+  const [options] = useState(() => ({
+    category: withChosen(CATEGORY_OPTIONS, [initialValues?.category ?? ""]),
+    equipment: withChosen(EQUIPMENT_OPTIONS, initialValues?.equipment ?? []),
+    primaryMuscles: withChosen(
+      MUSCLE_OPTIONS,
+      initialValues?.primaryMuscles ?? [],
+    ),
+    secondaryMuscles: withChosen(
+      MUSCLE_OPTIONS,
+      initialValues?.secondaryMuscles ?? [],
+    ),
+  }));
   const category = useWatch({ control, name: "category" });
   const explicitTrackingType = useWatch({ control, name: "trackingType" });
   const trackingTypeHint = isDurationTracked(
@@ -138,7 +167,7 @@ export function CustomExerciseForm({
           name="category"
           render={({ field: { value, onChange } }) => (
             <View className="flex-row flex-wrap gap-2">
-              {CATEGORY_OPTIONS.map((option) => (
+              {options.category.map((option) => (
                 <ChoiceChip
                   key={option}
                   label={option}
@@ -184,7 +213,7 @@ export function CustomExerciseForm({
           name="equipment"
           render={({ field: { value, onChange } }) => (
             <View className="flex-row flex-wrap gap-2">
-              {EQUIPMENT_OPTIONS.map((option) => (
+              {options.equipment.map((option) => (
                 <ChoiceChip
                   key={option}
                   label={option}
@@ -210,7 +239,7 @@ export function CustomExerciseForm({
           name="primaryMuscles"
           render={({ field: { value, onChange } }) => (
             <View className="flex-row flex-wrap gap-2">
-              {MUSCLE_OPTIONS.map((option) => (
+              {options.primaryMuscles.map((option) => (
                 <ChoiceChip
                   key={option}
                   label={option}
@@ -236,7 +265,7 @@ export function CustomExerciseForm({
           name="secondaryMuscles"
           render={({ field: { value, onChange } }) => (
             <View className="flex-row flex-wrap gap-2">
-              {MUSCLE_OPTIONS.map((option) => (
+              {options.secondaryMuscles.map((option) => (
                 <ChoiceChip
                   key={option}
                   label={option}
@@ -260,7 +289,7 @@ export function CustomExerciseForm({
       ) : null}
 
       <Button loading={isSaving} onPress={() => void onSubmit()}>
-        <Text>Create exercise</Text>
+        <Text>{submitLabel}</Text>
       </Button>
     </View>
   );

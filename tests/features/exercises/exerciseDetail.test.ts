@@ -4,6 +4,9 @@ import type {
   RemoteExercise,
 } from "@/features/exercises/types";
 import {
+  customExerciseFormValues,
+  describeExerciseDeletion,
+  isEditableCustomExercise,
   isExerciseSaved,
   localExerciseIdOf,
   mostRecentAchievedAt,
@@ -33,6 +36,7 @@ const LOCAL: Exercise = {
   id: "local-uuid",
   source: "wger",
   isFavorite: true,
+  archivedAt: null,
   trackingType: "duration_distance",
   createdAt: T,
   updatedAt: T,
@@ -137,5 +141,46 @@ describe("mostRecentAchievedAt", () => {
 
   test("null when there are no records", () => {
     expect(mostRecentAchievedAt(records())).toBeNull();
+  });
+});
+
+describe("editing and deleting custom exercises", () => {
+  const custom: ExerciseDetail = { kind: "local", ...CUSTOM };
+
+  test("only a custom exercise still in use can be edited", () => {
+    expect(isEditableCustomExercise(custom)).toBe(true);
+    expect(isEditableCustomExercise({ kind: "local", ...LOCAL })).toBe(false);
+    expect(isEditableCustomExercise({ kind: "remote", ...REMOTE })).toBe(false);
+    expect(
+      isEditableCustomExercise({ ...custom, archivedAt: T } as ExerciseDetail),
+    ).toBe(false);
+    expect(customExerciseFormValues({ kind: "local", ...LOCAL })).toBeNull();
+  });
+
+  test("the edit form starts from the stored values", () => {
+    expect(customExerciseFormValues(custom)).toEqual({
+      name: CUSTOM.name,
+      description: CUSTOM.description ?? "",
+      category: CUSTOM.category ?? "",
+      equipment: CUSTOM.equipment,
+      primaryMuscles: CUSTOM.primaryMuscles,
+      secondaryMuscles: CUSTOM.secondaryMuscles,
+      trackingType: CUSTOM.trackingType,
+    });
+  });
+
+  test("the confirmation says what happens to workouts and templates", () => {
+    expect(describeExerciseDeletion(null)).toMatch(/Checking/);
+    expect(
+      describeExerciseDeletion({ workoutCount: 0, templateCount: 0 }),
+    ).toBe("This can't be undone.");
+    expect(
+      describeExerciseDeletion({ workoutCount: 0, templateCount: 2 }),
+    ).toBe("It will be removed from 2 templates. This can't be undone.");
+    expect(
+      describeExerciseDeletion({ workoutCount: 1, templateCount: 1 }),
+    ).toBe(
+      "It stays in the 1 workout that logged it, but leaves search, Saved and the exercise pickers. It will be removed from 1 template.",
+    );
   });
 });

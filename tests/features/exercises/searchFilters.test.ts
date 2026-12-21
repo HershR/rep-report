@@ -1,13 +1,18 @@
 import {
   activeFilterChips,
   activeFilterCount,
+  buildSearchListRows,
   describeEmptySearch,
   exerciseSearchReducer,
+  filterLibraryExercises,
   INITIAL_EXERCISE_SEARCH_STATE,
+  LOCAL_PREVIEW_COUNT,
   mergeSearchPages,
+  nameMatchesQuery,
   type ExerciseSearchState,
 } from "@/features/exercises/searchFilters";
 import type {
+  Exercise,
   ExerciseFilterOption,
   ExerciseSearchPage,
   RemoteExercise,
@@ -226,5 +231,154 @@ describe("activeFilterChips", () => {
 
   test("no filters, no chips", () => {
     expect(activeFilterChips(state(), OPTIONS)).toEqual([]);
+  });
+});
+
+function localExercise(
+  id: string,
+  name: string,
+  overrides: Partial<Exercise> = {},
+): Exercise {
+  return {
+    id,
+    wgerExerciseId: null,
+    name,
+    description: null,
+    category: null,
+    equipment: [],
+    primaryMuscles: [],
+    secondaryMuscles: [],
+    imageUrl: null,
+    source: "custom",
+    trackingType: "weight_reps",
+    isFavorite: true,
+    archivedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("local search (review A13)", () => {
+  const OPTIONS = {
+    categoryIds: [
+      { id: 11, name: "Chest" },
+      { id: 9, name: "Legs" },
+    ],
+    equipmentIds: [{ id: 1, name: "Barbell" }],
+    muscleIds: [{ id: 4, name: "Chest" }],
+  };
+  const LIBRARY = [
+    localExercise("a", "Incline Bench Press", {
+      category: "Chest",
+      equipment: ["Barbell"],
+      primaryMuscles: ["Chest"],
+    }),
+    localExercise("b", "Back Squat", {
+      category: "Legs",
+      equipment: ["Barbell"],
+    }),
+    localExercise("c", "Push-up", {
+      category: "Chest",
+      secondaryMuscles: ["Chest"],
+    }),
+  ];
+  const ids = (items: Exercise[]) => items.map((item) => item.id);
+
+  test("names match every typed word, in any order and case", () => {
+    expect(nameMatchesQuery("Incline Bench Press", "bench INCL")).toBe(true);
+    expect(nameMatchesQuery("Incline Bench Press", "decline")).toBe(false);
+    expect(nameMatchesQuery("Anything", "   ")).toBe(true);
+  });
+
+  test("filters work like WGER's: any value within one, all of them together", () => {
+    expect(ids(filterLibraryExercises(LIBRARY, state(), OPTIONS))).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(
+      ids(
+        filterLibraryExercises(
+          LIBRARY,
+          state({ categoryIds: [11, 9], equipmentIds: [1] }),
+          OPTIONS,
+        ),
+      ),
+    ).toEqual(["a", "b"]);
+    // Muscles match primary muscles only, as WGER's filter does.
+    expect(
+      ids(filterLibraryExercises(LIBRARY, state({ muscleIds: [4] }), OPTIONS)),
+    ).toEqual(["a"]);
+    expect(
+      ids(
+        filterLibraryExercises(
+          LIBRARY,
+          state({ query: "squat", categoryIds: [11] }),
+          OPTIONS,
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  test("your exercises come first, previewed until expanded", () => {
+    const local = ["1", "2", "3", "4", "5"].map((id) =>
+      localExercise(id, `Ex ${id}`),
+    );
+    const rows = buildSearchListRows({
+      local,
+      favoriteWgerIds: undefined,
+      localExpanded: false,
+      remote: { rows: [], total: 0 },
+    });
+    expect(rows.map((row) => row.kind)).toEqual([
+      "header",
+      ...Array(LOCAL_PREVIEW_COUNT).fill("local"),
+      "showAllLocal",
+      "header",
+    ]);
+    expect(rows.find((row) => row.kind === "showAllLocal")).toMatchObject({
+      hiddenCount: local.length - LOCAL_PREVIEW_COUNT,
+    });
+
+    const expanded = buildSearchListRows({
+      local,
+      favoriteWgerIds: undefined,
+      localExpanded: true,
+      remote: null,
+    });
+    expect(expanded.filter((row) => row.kind === "local")).toHaveLength(5);
+    expect(expanded.some((row) => row.kind === "showAllLocal")).toBe(false);
+  });
+
+  test("without local matches only WGER's list shows, headed as before", () => {
+    const rows = buildSearchListRows({
+      local: [],
+      favoriteWgerIds: undefined,
+      localExpanded: false,
+      remote: {
+        rows: [{ exercise: result(7), isFavorite: false }],
+        total: 42,
+      },
+    });
+    expect(rows).toMatchObject([
+      { kind: "header", label: "42 RESULTS" },
+      { kind: "remote", key: "remote-7" },
+    ]);
+  });
+
+  test("a saved WGER exercise's bookmark follows the ids query", () => {
+    const wger = localExercise("w", "Bench", {
+      source: "wger",
+      wgerExerciseId: 5,
+      isFavorite: false,
+    });
+    const [, row] = buildSearchListRows({
+      local: [wger],
+      favoriteWgerIds: new Set([5]),
+      localExpanded: false,
+      remote: null,
+    });
+    expect(row).toMatchObject({ kind: "local", isFavorite: true });
   });
 });

@@ -15,6 +15,8 @@ import {
   getCompletedWorkoutsByDate,
   removeExerciseFromWorkout,
   renameWorkoutSession,
+  restoreSet,
+  restoreWorkoutExercise,
   saveCompletedWorkout,
   updateSet,
 } from "@/features/workouts/repositories/workoutRepository";
@@ -24,6 +26,7 @@ import {
   withoutExercise,
   withoutSet,
   withSet,
+  withSetValues,
 } from "@/features/workouts/utils/activeWorkoutCache";
 import {
   addDraftSet,
@@ -389,6 +392,65 @@ describe("live-workout writes", () => {
     await removeExerciseFromWorkout("live", "live-1");
     cached = withoutExercise(cached, "live-1");
     expect(cached).toEqual(await getActiveWorkoutSession());
+  });
+
+  test("undo puts a deleted set and a removed exercise back as they were", async () => {
+    const before = (await getActiveWorkoutSession()) as WorkoutSessionDetails;
+    const exercise = before.exercises[0];
+    const [firstSet] = exercise.sets;
+
+    await deleteSet("live", firstSet.id);
+    let cached = withoutSet(before, firstSet.id);
+    cached = withSet(cached, await restoreSet("live", firstSet));
+    const afterSet = await getActiveWorkoutSession();
+    expect(cached).toEqual(afterSet);
+    expect(shape(afterSet)).toEqual(shape(before));
+
+    await removeExerciseFromWorkout("live", exercise.id);
+    cached = withoutExercise(cached, exercise.id);
+    cached = withExercise(
+      cached,
+      await restoreWorkoutExercise("live", exercise),
+    );
+    const afterExercise = await getActiveWorkoutSession();
+    expect(cached).toEqual(afterExercise);
+    expect(afterExercise?.exercises[0]).toMatchObject({
+      id: exercise.id,
+      orderIndex: exercise.orderIndex,
+      sets: exercise.sets.map((set) => ({
+        id: set.id,
+        orderIndex: set.orderIndex,
+        reps: set.reps,
+        weight: set.weight,
+        isCompleted: set.isCompleted,
+      })),
+    });
+  });
+
+  test("undo is refused once the workout has ended", async () => {
+    const done = (await getCompletedWorkoutsByDate("2025-12-31"))[0];
+    const doneExercise = done.exercises[0];
+    await expect(
+      restoreSet("done", { ...doneExercise.sets[0], id: "new-set" }),
+    ).rejects.toThrow(NOT_IN_WORKOUT);
+    await expect(
+      restoreWorkoutExercise("done", { ...doneExercise, id: "new-exercise" }),
+    ).rejects.toThrow(NOT_IN_WORKOUT);
+  });
+
+  test("an optimistic patch matches what the write then stores", async () => {
+    const cached = (await getActiveWorkoutSession()) as WorkoutSessionDetails;
+    const values = { reps: 9, isCompleted: true, weight: undefined };
+    const optimistic = withSetValues(cached, "live-1-a", values);
+    await updateSet("live", "live-1-a", values);
+    const reread = await getActiveWorkoutSession();
+    const strip = (session: WorkoutSessionDetails | null) =>
+      session?.exercises.map((exercise) =>
+        exercise.sets.map(({ updatedAt: _updatedAt, ...set }) => set),
+      );
+    expect(strip(optimistic)).toEqual(strip(reread));
+    // An empty patch changes nothing, not even the object.
+    expect(withSetValues(cached, "live-1-a", {})).toBe(cached);
   });
 
   test("the history editor still saves a finished workout", async () => {

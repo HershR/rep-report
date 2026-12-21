@@ -12,7 +12,6 @@ import {
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
-import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
 import { TemplateEditor } from "@/features/templates/components/TemplateEditor";
 import { DiscardChangesDialog } from "@/features/templates/components/DiscardChangesDialog";
 import { useUnsavedChangesGuard } from "@/features/templates/hooks/useUnsavedChangesGuard";
@@ -24,7 +23,6 @@ export default function TemplateDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ templateId: string }>();
   const templateId = params.templateId;
-  const { favorites } = useFavoriteExercises();
   const { template, isLoading, error, refetch, saveWorkoutTemplate, isSaving } =
     useWorkoutTemplate(templateId);
   const { deleteWorkoutTemplate, isDeleting } = useDeleteWorkoutTemplate();
@@ -92,7 +90,6 @@ export default function TemplateDetailScreen() {
             // A newer version of the template (saved elsewhere) loads afresh.
             key={`${template.id}:${template.updatedAt}`}
             initialTemplate={template}
-            favorites={favorites}
             isSaving={isSaving}
             onSave={onSave}
             onDirtyChange={setIsDirty}

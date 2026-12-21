@@ -55,7 +55,7 @@ test("dropping a deleted set's edit keeps Finish's flush from failing (review M5
   queue.schedule("b", { distance: 2 });
 
   deleted.add("a");
-  queue.drop(["a"]);
+  queue.take("a");
 
   await expect(queue.flush()).resolves.toBeUndefined();
   expect(calls).toEqual([["b", { distance: 2 }]]);
