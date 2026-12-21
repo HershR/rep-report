@@ -14,7 +14,10 @@ import { BACKUP_HEADER_BYTES } from "@/features/backup/backupCompatibility";
 const workRoot = () => new Directory(Paths.cache, "backup-work");
 
 /** Deletes a file or folder, ignoring failures: cleanup must never mask the outcome. */
-export function removeQuietly(entry: { readonly exists: boolean; delete(): void }): void {
+export function removeQuietly(entry: {
+  readonly exists: boolean;
+  delete(): void;
+}): void {
   try {
     if (entry.exists) entry.delete();
   } catch {

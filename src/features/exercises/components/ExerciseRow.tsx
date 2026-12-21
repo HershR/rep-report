@@ -74,7 +74,9 @@ export function ExerciseRow({
           variant="ghost"
           size="icon"
           className={cn("size-11 rounded-full", isFavorite && "bg-primary/10")}
-          accessibilityLabel={isFavorite ? "Remove from saved" : "Save exercise"}
+          accessibilityLabel={
+            isFavorite ? "Remove from saved" : "Save exercise"
+          }
           onPress={onToggleFavorite}
         >
           <Icon

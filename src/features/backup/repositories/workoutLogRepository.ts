@@ -57,7 +57,10 @@ export async function getWorkoutLogEntries(): Promise<WorkoutLogEntry[]> {
       workoutSessionExercises,
       eq(workoutSets.workoutSessionExerciseId, workoutSessionExercises.id),
     )
-    .innerJoin(workoutSessions, eq(workoutSessionExercises.workoutSessionId, workoutSessions.id))
+    .innerJoin(
+      workoutSessions,
+      eq(workoutSessionExercises.workoutSessionId, workoutSessions.id),
+    )
     .innerJoin(exercises, eq(workoutSessionExercises.exerciseId, exercises.id))
     .where(eq(workoutSessions.status, "completed"))
     // Ids break ties so two workouts started in the same second never interleave.

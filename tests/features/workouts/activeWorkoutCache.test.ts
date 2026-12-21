@@ -12,7 +12,11 @@ import {
 
 const T = "2026-01-01T00:00:00.000Z";
 
-function set(id: string, exerciseId: string, orderIndex: number): WorkoutSessionSet {
+function set(
+  id: string,
+  exerciseId: string,
+  orderIndex: number,
+): WorkoutSessionSet {
   return {
     id,
     workoutSessionExerciseId: exerciseId,
@@ -62,7 +66,9 @@ function exercise(
   };
 }
 
-function session(exercises: WorkoutSessionExerciseWithDetails[]): WorkoutSessionDetails {
+function session(
+  exercises: WorkoutSessionExerciseWithDetails[],
+): WorkoutSessionDetails {
   return {
     id: "s",
     templateId: null,
@@ -83,11 +89,15 @@ function ids(value: WorkoutSessionDetails) {
 }
 
 test("withSet replaces a set in place, or adds it in order index order", () => {
-  const before = session([exercise("a", 0, [set("a1", "a", 0), set("a3", "a", 5)])]);
+  const before = session([
+    exercise("a", 0, [set("a1", "a", 0), set("a3", "a", 5)]),
+  ]);
   const updated = { ...set("a1", "a", 0), reps: 8 };
 
   expect(withSet(before, updated).exercises[0].sets[0].reps).toBe(8);
-  expect(ids(withSet(before, set("a2", "a", 2)))).toEqual([["a", ["a1", "a2", "a3"]]]);
+  expect(ids(withSet(before, set("a2", "a", 2)))).toEqual([
+    ["a", ["a1", "a2", "a3"]],
+  ]);
   // An exercise the cache doesn't hold: nothing to patch.
   expect(withSet(before, set("x1", "x", 0))).toEqual(before);
 });

@@ -55,8 +55,10 @@ describe("bucketDailyVolume", () => {
   });
 
   test("sessions without volume make no point", () => {
-    expect(bucketDailyVolume([{ completedAt: "2026-03-10T13:00:00.000Z", volumeKg: 0 }])).toEqual(
-      [],
-    );
+    expect(
+      bucketDailyVolume([
+        { completedAt: "2026-03-10T13:00:00.000Z", volumeKg: 0 },
+      ]),
+    ).toEqual([]);
   });
 });

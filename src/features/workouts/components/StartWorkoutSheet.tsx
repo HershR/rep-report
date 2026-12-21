@@ -3,7 +3,12 @@ import { Pressable, ScrollView, View } from "react-native";
 
 import { LoadingState } from "@/components/common";
 import { Icon } from "@/components/ui/icon";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Text } from "@/components/ui/text";
 import { useTemplateSummaries } from "@/features/templates/hooks/useWorkoutTemplates";
 import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate";
@@ -18,7 +23,10 @@ type StartWorkoutSheetProps = {
 };
 
 /** Pick how to start a workout: empty, or from one of the user's templates. */
-export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) {
+export function StartWorkoutSheet({
+  visible,
+  onClose,
+}: StartWorkoutSheetProps) {
   const { templates, isLoading } = useTemplateSummaries();
   const startWorkout = useStartWorkout();
 
@@ -28,7 +36,10 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
   };
 
   return (
-    <Sheet open={visible} onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Sheet
+      open={visible}
+      onOpenChange={(open) => (!open ? onClose() : undefined)}
+    >
       <SheetContent>
         <SheetHeader>
           <SheetTitle>Start a workout</SheetTitle>
@@ -67,14 +78,20 @@ export function StartWorkoutSheet({ visible, onClose }: StartWorkoutSheetProps) 
                 accessibilityLabel={`Start ${template.name}`}
                 className="border-separator h-14 flex-row items-center gap-3 border-b active:opacity-80"
                 onPress={() =>
-                  start({ kind: "template", templateId: template.id, name: template.name })
+                  start({
+                    kind: "template",
+                    templateId: template.id,
+                    name: template.name,
+                  })
                 }
               >
                 <View className="flex-1 gap-1">
                   <Text variant="itemTitle" numberOfLines={1}>
                     {template.name}
                   </Text>
-                  <Text variant="microLabel">{summarizeTemplate(template)}</Text>
+                  <Text variant="microLabel">
+                    {summarizeTemplate(template)}
+                  </Text>
                 </View>
                 <Icon as={ChevronRight} className="text-text-4 size-4" />
               </Pressable>

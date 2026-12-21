@@ -10,7 +10,9 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * row). Synchronous, so it can run inside a transaction or on another
  * connection, such as a backup being validated.
  */
-export function insertDefaultAppSettings(target: Database | Transaction = db): void {
+export function insertDefaultAppSettings(
+  target: Database | Transaction = db,
+): void {
   const timestamp = nowUtc();
   target
     .insert(appSettings)

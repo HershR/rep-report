@@ -7,7 +7,11 @@ import { nowUtc } from "@/db/utils";
 export type AppSettingsPatch = Partial<
   Pick<
     AppSettings,
-    "weightUnit" | "distanceUnit" | "heightUnit" | "restTimerEnabled" | "restTimerDefaultSeconds"
+    | "weightUnit"
+    | "distanceUnit"
+    | "heightUnit"
+    | "restTimerEnabled"
+    | "restTimerDefaultSeconds"
   >
 >;
 
@@ -21,7 +25,9 @@ export async function getAppSettings(): Promise<AppSettings | null> {
 }
 
 /** Fields left `undefined` keep their value. */
-export async function updateAppSettings(input: AppSettingsPatch): Promise<AppSettings | null> {
+export async function updateAppSettings(
+  input: AppSettingsPatch,
+): Promise<AppSettings | null> {
   const [row] = await db
     .update(appSettings)
     .set({ ...input, updatedAt: nowUtc() })

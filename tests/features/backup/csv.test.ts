@@ -11,14 +11,17 @@ describe("toCsv", () => {
   });
 
   test("numbers and nulls", () => {
-    expect(toCsv(["a", "b", "c", "d", "e"], [[1.5, 0, -2, null, Number.NaN]])).toBe(
-      `${BOM}a,b,c,d,e\r\n1.5,0,-2,,\r\n`,
-    );
+    expect(
+      toCsv(["a", "b", "c", "d", "e"], [[1.5, 0, -2, null, Number.NaN]]),
+    ).toBe(`${BOM}a,b,c,d,e\r\n1.5,0,-2,,\r\n`);
     expect(toCsv(["a"], [[Number.POSITIVE_INFINITY]])).toBe(`${BOM}a\r\n\r\n`);
   });
 
   test("quotes cells containing commas, quotes or line breaks (RFC 4180)", () => {
-    const csv = toCsv(["n"], [["Squat, back"], ['He said "go"'], ["line1\nline2"], ["a\r\nb"]]);
+    const csv = toCsv(
+      ["n"],
+      [["Squat, back"], ['He said "go"'], ["line1\nline2"], ["a\r\nb"]],
+    );
     expect(csv).toBe(
       `${BOM}n\r\n"Squat, back"\r\n"He said ""go"""\r\n"line1\nline2"\r\n"a\r\nb"\r\n`,
     );

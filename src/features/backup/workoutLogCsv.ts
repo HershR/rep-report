@@ -21,7 +21,10 @@ function workoutMinutes(entry: WorkoutLogEntry): number | null {
   const seconds =
     entry.workoutDurationSeconds ??
     (entry.completedAt
-      ? differenceInSeconds(new Date(entry.completedAt), new Date(entry.startedAt))
+      ? differenceInSeconds(
+          new Date(entry.completedAt),
+          new Date(entry.startedAt),
+        )
       : null);
   return seconds === null ? null : Math.round(seconds / 60);
 }

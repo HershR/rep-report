@@ -57,7 +57,10 @@ export function bucketDailyVolume(
   for (const session of sessions) {
     if (session.volumeKg <= 0) continue;
     const dateKey = localDateKey(session.completedAt);
-    volumeByDay.set(dateKey, (volumeByDay.get(dateKey) ?? 0) + session.volumeKg);
+    volumeByDay.set(
+      dateKey,
+      (volumeByDay.get(dateKey) ?? 0) + session.volumeKg,
+    );
   }
 
   return [...volumeByDay.entries()]

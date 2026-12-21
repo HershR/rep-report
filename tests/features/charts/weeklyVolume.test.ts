@@ -1,4 +1,7 @@
-import { bucketByWeek, weeklyVolumeSince } from "@/features/charts/weeklyVolume";
+import {
+  bucketByWeek,
+  weeklyVolumeSince,
+} from "@/features/charts/weeklyVolume";
 
 /** Local time (TZ is pinned to America/New_York in tests/setup/globalSetup.js). */
 const local = (y: number, m: number, d: number, h = 0, min = 0) =>
@@ -7,7 +10,9 @@ const local = (y: number, m: number, d: number, h = 0, min = 0) =>
 const point = (t: number, totalVolumeKg: number) => ({ t, totalVolumeKg });
 
 test("the time zone is pinned", () => {
-  expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("America/New_York");
+  expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(
+    "America/New_York",
+  );
   // 2026-03-08 is the spring-forward day there: 23 hours long.
   expect(local(2026, 3, 9) - local(2026, 3, 8)).toBe(23 * 3600_000);
 });
@@ -70,7 +75,9 @@ describe("bucketByWeek", () => {
       { weekStart: local(2026, 3, 9), volumeKg: 60 },
     ]);
     // Not a fixed 7 × 24 h apart.
-    expect(weeks[1].weekStart - weeks[0].weekStart).toBe(7 * 24 * 3600_000 - 3600_000);
+    expect(weeks[1].weekStart - weeks[0].weekStart).toBe(
+      7 * 24 * 3600_000 - 3600_000,
+    );
   });
 
   test("and across the fall-back change", () => {
@@ -90,7 +97,11 @@ describe("bucketByWeek", () => {
   });
 
   test("empty input gives zeroed weeks", () => {
-    const { weeks, previousTotalKg } = bucketByWeek([], new Date(2026, 5, 1), 4);
+    const { weeks, previousTotalKg } = bucketByWeek(
+      [],
+      new Date(2026, 5, 1),
+      4,
+    );
     expect(weeks).toHaveLength(4);
     expect(weeks.every((week) => week.volumeKg === 0)).toBe(true);
     expect(previousTotalKg).toBe(0);

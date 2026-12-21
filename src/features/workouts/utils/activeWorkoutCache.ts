@@ -13,12 +13,18 @@ import type {
  * exercises and sets by `orderIndex` (which can have gaps).
  */
 
-function byOrderIndex(a: { orderIndex: number }, b: { orderIndex: number }): number {
+function byOrderIndex(
+  a: { orderIndex: number },
+  b: { orderIndex: number },
+): number {
   return a.orderIndex - b.orderIndex;
 }
 
 /** Puts `row` in place of the item with its id, or adds it in order. */
-function upsertOrdered<T extends { id: string; orderIndex: number }>(items: T[], row: T): T[] {
+function upsertOrdered<T extends { id: string; orderIndex: number }>(
+  items: T[],
+  row: T,
+): T[] {
   const index = items.findIndex((item) => item.id === row.id);
   if (index === -1) return [...items, row].sort(byOrderIndex);
   const next = [...items];
@@ -71,7 +77,10 @@ export function withSetValues(
   };
 }
 
-export function withoutSet(session: WorkoutSessionDetails, setId: string): WorkoutSessionDetails {
+export function withoutSet(
+  session: WorkoutSessionDetails,
+  setId: string,
+): WorkoutSessionDetails {
   return {
     ...session,
     exercises: session.exercises.map((exercise) =>
@@ -97,6 +106,8 @@ export function withoutExercise(
 ): WorkoutSessionDetails {
   return {
     ...session,
-    exercises: session.exercises.filter((exercise) => exercise.id !== workoutSessionExerciseId),
+    exercises: session.exercises.filter(
+      (exercise) => exercise.id !== workoutSessionExerciseId,
+    ),
   };
 }

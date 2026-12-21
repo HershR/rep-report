@@ -5,7 +5,11 @@ import { profile, type Profile, SINGLETON_ID } from "@/db/schema";
 import { nowUtc } from "@/db/utils";
 
 export async function getProfile(): Promise<Profile | null> {
-  const [row] = await db.select().from(profile).where(eq(profile.id, SINGLETON_ID)).limit(1);
+  const [row] = await db
+    .select()
+    .from(profile)
+    .where(eq(profile.id, SINGLETON_ID))
+    .limit(1);
   return row ?? null;
 }
 
@@ -22,7 +26,10 @@ export async function upsertProfile(input: {
   const [row] = await db
     .insert(profile)
     .values({ ...values, createdAt: timestamp, updatedAt: timestamp })
-    .onConflictDoUpdate({ target: profile.id, set: { ...values, updatedAt: timestamp } })
+    .onConflictDoUpdate({
+      target: profile.id,
+      set: { ...values, updatedAt: timestamp },
+    })
     .returning();
   if (!row) throw new Error("Failed to save the profile");
   return row;

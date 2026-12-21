@@ -9,7 +9,8 @@ const expoExecutor = createExpoExecutor(sqlite);
 export const APP_MIGRATIONS = readMigrations(migrations);
 
 /** `created_at` (journal `when`) of the newest migration this build ships. */
-export const LATEST_MIGRATION_MILLIS = APP_MIGRATIONS[APP_MIGRATIONS.length - 1].folderMillis;
+export const LATEST_MIGRATION_MILLIS =
+  APP_MIGRATIONS[APP_MIGRATIONS.length - 1].folderMillis;
 
 /**
  * Brings the open database up to this build's schema, foreign-key safe, and
