@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Rep Report",
-    "slug": "rep-report",
+    "slug": "RepReport",
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./src/assets/images/icon.png",
@@ -20,7 +20,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.hersh_r.repreport",
+      "package": "com.hersh_r.RepReport",
       "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
     },
     "web": {
@@ -45,6 +45,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "hersh_r",
+    "extra": {
+      "eas": {
+        "projectId": "0ecfcc6d-7b64-40ed-913b-5149c2a3275f"
+      }
     }
   }
 }
