@@ -4,7 +4,12 @@ import { View } from "react-native";
 import { Plus } from "lucide-react-native";
 import { FlashList } from "@shopify/flash-list";
 
-import { CustomScreen, EmptyState, ErrorState, LoadingState } from "@/components/common";
+import {
+  CustomScreen,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/common";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
@@ -16,6 +21,7 @@ import type { Exercise } from "@/features/exercises/types";
 import { TemplateCard } from "@/features/templates/components/TemplateCard";
 import { useWorkoutTemplates } from "@/features/templates/hooks/useWorkoutTemplates";
 import type { WorkoutTemplate } from "@/features/templates/types";
+import { templateMarker } from "@/features/templates/utils/templateMarker";
 
 type SavedTab = "exercises" | "templates";
 
@@ -29,13 +35,13 @@ type SavedRow =
 export default function SavedScreen() {
   const router = useRouter();
   const [tab, setTab] = useState<SavedTab>("exercises");
-  const { favorites, isLoading, error, removeFavoriteExercise } =
+  const { favorites, isLoading, error, removeFavorite } =
     useFavoriteExercises();
   const {
     templates,
     isLoading: templatesLoading,
     error: templatesError,
-    deleteWorkoutTemplate,
+    deleteTemplate,
   } = useWorkoutTemplates();
   const [exerciseToRemove, setExerciseToRemove] = useState<Exercise | null>(
     null,
@@ -43,14 +49,19 @@ export default function SavedScreen() {
   const [templateToDelete, setTemplateToDelete] =
     useState<WorkoutTemplate | null>(null);
 
-  const confirmRemoveFavorite = async () => {
+  // Neither navigates afterwards, so fire-and-forget is right here: a failure
+  // rolls the list back and the global mutation toast reports it.
+  const confirmRemoveFavorite = () => {
     if (!exerciseToRemove) return;
-    await removeFavoriteExercise({ id: exerciseToRemove.id });
+    removeFavorite({
+      id: exerciseToRemove.id,
+      wgerExerciseId: exerciseToRemove.wgerExerciseId,
+    });
   };
 
-  const confirmDeleteTemplate = async () => {
+  const confirmDeleteTemplate = () => {
     if (!templateToDelete) return;
-    await deleteWorkoutTemplate(templateToDelete.id);
+    deleteTemplate(templateToDelete.id);
   };
 
   const exerciseRows: SavedRow[] = isLoading
@@ -198,7 +209,7 @@ export default function SavedScreen() {
               return (
                 <TemplateCard
                   template={item.template}
-                  marker={String.fromCharCode(65 + index)}
+                  marker={templateMarker(index)}
                   onPress={() => {
                     router.push({
                       pathname: "/workout/template/[templateId]",
@@ -225,7 +236,7 @@ export default function SavedScreen() {
         destructive
         onConfirm={() => {
           setExerciseToRemove(null);
-          void confirmRemoveFavorite();
+          confirmRemoveFavorite();
         }}
       />
 
@@ -242,7 +253,7 @@ export default function SavedScreen() {
         destructive
         onConfirm={() => {
           setTemplateToDelete(null);
-          void confirmDeleteTemplate();
+          confirmDeleteTemplate();
         }}
       />
     </CustomScreen>

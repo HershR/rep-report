@@ -1,9 +1,13 @@
-import { and, asc, eq, like } from "drizzle-orm";
+import { and, asc, eq, isNotNull, like } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { type ExerciseSource, exercises } from "@/db/schema";
+import { type ExerciseSource, exercises, type TrackingType } from "@/db/schema";
 import { createUuid, nowUtc } from "@/db/utils";
-import type { Exercise, ExerciseSearchResult } from "@/features/exercises/types";
+import { trackingTypeForCategory } from "@/features/exercises/tracking";
+import type {
+  Exercise,
+  ExerciseSearchResult,
+} from "@/features/exercises/types";
 
 export type CreateExerciseInput = {
   name: string;
@@ -16,6 +20,8 @@ export type CreateExerciseInput = {
   imageUrl?: string | null;
   isFavorite?: boolean;
   source?: ExerciseSource;
+  /** Defaults to what the category implies. */
+  trackingType?: TrackingType;
 };
 
 function toJsonString(value: string[] | undefined): string | null {
@@ -36,7 +42,8 @@ function fromJsonString(value: string | null): string[] {
   }
 }
 
-function mapRowToExercise(row: typeof exercises.$inferSelect): Exercise {
+/** The one row → `Exercise` mapping; other repositories reuse it. */
+export function mapRowToExercise(row: typeof exercises.$inferSelect): Exercise {
   return {
     id: row.id,
     wgerExerciseId: row.wgerExerciseId,
@@ -48,13 +55,16 @@ function mapRowToExercise(row: typeof exercises.$inferSelect): Exercise {
     secondaryMuscles: fromJsonString(row.secondaryMuscles),
     imageUrl: row.imageUrl,
     source: row.source,
+    trackingType: row.trackingType,
     isFavorite: row.isFavorite === 1,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
 }
 
-export async function createExercise(input: CreateExerciseInput): Promise<Exercise> {
+export async function createExercise(
+  input: CreateExerciseInput,
+): Promise<Exercise> {
   const id = createUuid();
   const timestamp = nowUtc();
 
@@ -70,6 +80,7 @@ export async function createExercise(input: CreateExerciseInput): Promise<Exerci
     imageUrl: input.imageUrl ?? null,
     isFavorite: input.isFavorite ? 1 : 0,
     source: input.source ?? "wger",
+    trackingType: input.trackingType ?? trackingTypeForCategory(input.category),
     createdAt: timestamp,
     updatedAt: timestamp,
   });
@@ -80,7 +91,11 @@ export async function createExercise(input: CreateExerciseInput): Promise<Exerci
 }
 
 export async function getExerciseById(id: string): Promise<Exercise | null> {
-  const [row] = await db.select().from(exercises).where(eq(exercises.id, id)).limit(1);
+  const [row] = await db
+    .select()
+    .from(exercises)
+    .where(eq(exercises.id, id))
+    .limit(1);
   return row ? mapRowToExercise(row) : null;
 }
 
@@ -89,7 +104,9 @@ export async function getExerciseById(id: string): Promise<Exercise | null> {
  * the first time it is saved or logged and keeps it after being unsaved, so
  * this is what ties a WGER id to the user's own history.
  */
-export async function getExerciseByWgerId(wgerExerciseId: number): Promise<Exercise | null> {
+export async function getExerciseByWgerId(
+  wgerExerciseId: number,
+): Promise<Exercise | null> {
   const [row] = await db
     .select()
     .from(exercises)
@@ -121,10 +138,16 @@ export async function updateExercise(
     .update(exercises)
     .set({
       ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.wgerExerciseId !== undefined ? { wgerExerciseId: input.wgerExerciseId } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.wgerExerciseId !== undefined
+        ? { wgerExerciseId: input.wgerExerciseId }
+        : {}),
+      ...(input.description !== undefined
+        ? { description: input.description }
+        : {}),
       ...(input.category !== undefined ? { category: input.category } : {}),
-      ...(input.equipment !== undefined ? { equipment: toJsonString(input.equipment) } : {}),
+      ...(input.equipment !== undefined
+        ? { equipment: toJsonString(input.equipment) }
+        : {}),
       ...(input.primaryMuscles !== undefined
         ? { primaryMuscles: toJsonString(input.primaryMuscles) }
         : {}),
@@ -132,8 +155,13 @@ export async function updateExercise(
         ? { secondaryMuscles: toJsonString(input.secondaryMuscles) }
         : {}),
       ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
-      ...(input.isFavorite !== undefined ? { isFavorite: input.isFavorite ? 1 : 0 } : {}),
+      ...(input.isFavorite !== undefined
+        ? { isFavorite: input.isFavorite ? 1 : 0 }
+        : {}),
       ...(input.source !== undefined ? { source: input.source } : {}),
+      ...(input.trackingType !== undefined
+        ? { trackingType: input.trackingType }
+        : {}),
       updatedAt: nowUtc(),
     })
     .where(eq(exercises.id, id));
@@ -142,17 +170,26 @@ export async function updateExercise(
   return updated;
 }
 
-export async function getFavoriteExerciseByWgerId(wgerExerciseId: number): Promise<Exercise | null> {
+export async function getFavoriteExerciseByWgerId(
+  wgerExerciseId: number,
+): Promise<Exercise | null> {
   const [row] = await db
     .select()
     .from(exercises)
-    .where(and(eq(exercises.wgerExerciseId, wgerExerciseId), eq(exercises.isFavorite, 1)))
+    .where(
+      and(
+        eq(exercises.wgerExerciseId, wgerExerciseId),
+        eq(exercises.isFavorite, 1),
+      ),
+    )
     .limit(1);
 
   return row ? mapRowToExercise(row) : null;
 }
 
-export async function saveFavoriteExercise(input: ExerciseSearchResult): Promise<Exercise> {
+export async function saveFavoriteExercise(
+  input: ExerciseSearchResult,
+): Promise<Exercise> {
   const existing = await db
     .select()
     .from(exercises)
@@ -194,10 +231,14 @@ export async function saveFavoriteExercise(input: ExerciseSearchResult): Promise
     imageUrl: input.imageUrl,
     isFavorite: true,
     source: "wger",
+    trackingType: input.trackingType,
   });
 }
 
-export async function removeFavoriteExercise(input: { id?: string; wgerExerciseId?: number }): Promise<void> {
+export async function removeFavoriteExercise(input: {
+  id?: string;
+  wgerExerciseId?: number;
+}): Promise<void> {
   if (input.id) {
     await db
       .update(exercises)
@@ -214,6 +255,19 @@ export async function removeFavoriteExercise(input: { id?: string; wgerExerciseI
   }
 }
 
+/** WGER ids of saved exercises - all the search list needs to mark bookmarks. */
+export async function getFavoriteWgerExerciseIds(): Promise<number[]> {
+  const rows = await db
+    .select({ wgerExerciseId: exercises.wgerExerciseId })
+    .from(exercises)
+    .where(
+      and(eq(exercises.isFavorite, 1), isNotNull(exercises.wgerExerciseId)),
+    );
+  return rows
+    .map((row) => row.wgerExerciseId)
+    .filter((id): id is number => id !== null);
+}
+
 export async function getFavoriteExercises(): Promise<Exercise[]> {
   const rows = await db
     .select()
@@ -224,7 +278,9 @@ export async function getFavoriteExercises(): Promise<Exercise[]> {
   return rows.map(mapRowToExercise);
 }
 
-export async function isExerciseFavorited(wgerExerciseId: number): Promise<boolean> {
+export async function isExerciseFavorited(
+  wgerExerciseId: number,
+): Promise<boolean> {
   const favorite = await getFavoriteExerciseByWgerId(wgerExerciseId);
   return Boolean(favorite);
 }

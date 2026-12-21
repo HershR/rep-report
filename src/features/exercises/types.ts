@@ -1,3 +1,5 @@
+import type { TrackingType } from "@/db/schema";
+
 export type ExerciseFilters = {
   query?: string;
   categoryIds?: number[];
@@ -18,6 +20,7 @@ export type ExerciseSearchResult = {
   secondaryMuscles: string[];
   imageUrl: string | null;
   source: "wger";
+  trackingType: TrackingType;
   isFavorite: boolean;
 };
 
@@ -32,6 +35,7 @@ export type Exercise = {
   secondaryMuscles: string[];
   imageUrl: string | null;
   source: "wger" | "custom";
+  trackingType: TrackingType;
   isFavorite: boolean;
   createdAt: string;
   updatedAt: string;

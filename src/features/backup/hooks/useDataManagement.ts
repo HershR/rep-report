@@ -1,18 +1,32 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import * as DocumentPicker from "expo-document-picker";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, File } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
+import { detectBackupKind } from "@/features/backup/backupCompatibility";
+import {
+  createWorkDirectory,
+  readBackupHeader,
+  removeQuietly,
+} from "@/features/backup/backupFiles";
+import {
+  BackupFormatError,
+  NOT_A_BACKUP_MESSAGE,
+} from "@/features/backup/errors";
 import {
   deleteAllData,
-  exportAllData,
-  importAllData,
-  parseBackup,
+  restoreDatabaseFile,
+  snapshotDatabase,
 } from "@/features/backup/repositories/backupRepository";
+import { restoreLegacyBackup } from "@/features/backup/repositories/legacyBackupRepository";
 import { getWorkoutLogEntries } from "@/features/backup/repositories/workoutLogRepository";
 import { buildWorkoutLogCsv } from "@/features/backup/workoutLogCsv";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import {
+  APP_SETTINGS_QUERY_KEY,
+  useAppSettings,
+} from "@/features/profile/hooks/useAppSettings";
+import { skipRest } from "@/features/workouts/restTimer/restTimerStore";
 
 export type ExportDestination = "device" | "share";
 export type ExportOutcome =
@@ -23,28 +37,21 @@ export type CsvExportOutcome = { status: "shared" } | { status: "empty" };
 export type RestoreOutcome = "restored" | "cancelled";
 
 const timestamp = () => format(new Date(), "yyyy-MM-dd-HHmmss");
-const backupFileName = () => `rep-report-backup-${timestamp()}.json`;
+const backupFileName = () => `rep-report-backup-${timestamp()}.db`;
 const workoutLogFileName = () => `rep-report-workouts-${timestamp()}.csv`;
 
-type ShareableFile = {
-  fileName: string;
-  contents: string;
-  mimeType: string;
-  /** iOS uniform type identifier, so the share sheet offers matching apps. */
-  UTI: string;
-  dialogTitle: string;
-};
+/**
+ * A backup is a SQLite database file. `.db` has no registered MIME type on
+ * Android, and the storage access framework appends an extension to a name
+ * that doesn't match the type it's given - octet-stream keeps the name as is.
+ */
+const BACKUP_MIME_TYPE = "application/octet-stream";
+const BACKUP_UTI = "public.database";
 
-/** Writes the file to the cache directory and opens the system share sheet. */
-async function shareFile({ fileName, contents, mimeType, UTI, dialogTitle }: ShareableFile) {
+async function assertSharingAvailable(): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error("Sharing isn't available on this device.");
   }
-  const file = new File(Paths.cache, fileName);
-  if (file.exists) file.delete();
-  file.create();
-  file.write(contents);
-  await Sharing.shareAsync(file.uri, { mimeType, UTI, dialogTitle });
 }
 
 // iOS rejects with ERR_FILE_PICKING_CANCELLED, Android with ERR_PICKER_CANCELLED.
@@ -53,37 +60,94 @@ function isPickerCancelled(error: unknown): boolean {
   return typeof code === "string" && code.endsWith("_CANCELLED");
 }
 
+type PickedDirectory = Awaited<ReturnType<typeof Directory.pickDirectoryAsync>>;
+
+/** Writes a snapshot of the database into a folder the user picked. */
+async function saveBackupTo(
+  directory: PickedDirectory,
+  fileName: string,
+): Promise<void> {
+  const workDirectory = createWorkDirectory();
+  try {
+    const snapshot = snapshotDatabase(workDirectory, fileName);
+    const target = directory.createFile(fileName, BACKUP_MIME_TYPE);
+    try {
+      target.write(await snapshot.bytes());
+    } catch (error) {
+      // Don't leave a half-written backup where it looks like a good one.
+      removeQuietly(target);
+      throw error;
+    }
+  } finally {
+    removeQuietly(workDirectory);
+  }
+}
+
+/** Restores the backup in `picked`, whichever format it is. */
+async function restoreFrom(picked: File): Promise<void> {
+  const workDirectory = createWorkDirectory();
+  try {
+    const kind = detectBackupKind(readBackupHeader(picked));
+    if (kind === "sqlite") {
+      // A private copy: validating and migrating it writes to the file.
+      const source = new File(workDirectory, "restore-source.db");
+      picked.copy(source);
+      restoreDatabaseFile(source, workDirectory);
+    } else if (kind === "legacy-json") {
+      restoreLegacyBackup(await picked.text(), workDirectory);
+    } else {
+      throw new BackupFormatError(NOT_A_BACKUP_MESSAGE);
+    }
+  } finally {
+    removeQuietly(workDirectory);
+  }
+}
+
 /** Export, restore and wipe the whole local database. */
 export function useDataManagement() {
   const queryClient = useQueryClient();
   const { weightUnit, distanceUnit } = useAppSettings();
 
-  // After a restore or wipe, every cached answer describes data that is gone.
-  // resetQueries drops them all and refetches whatever is on screen.
-  const resetCache = () => queryClient.resetQueries();
+  // After a restore or wipe, every cached answer describes data that is gone,
+  // and a running rest timer belongs to a workout that no longer exists.
+  // resetQueries drops the cache and refetches whatever is on screen.
+  // Settings are refetched in place instead: reset, every screen would read
+  // the fallback units until the refetch landed.
+  const afterDataReplaced = async () => {
+    skipRest();
+    await queryClient.refetchQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
+    await queryClient.resetQueries({
+      predicate: (query) => query.queryKey[0] !== APP_SETTINGS_QUERY_KEY[0],
+    });
+  };
 
   const exportMutation = useMutation({
-    mutationFn: async (destination: ExportDestination): Promise<ExportOutcome> => {
+    meta: { handlesErrors: true },
+    mutationFn: async (
+      destination: ExportDestination,
+    ): Promise<ExportOutcome> => {
       const fileName = backupFileName();
 
       if (destination === "device") {
         // The system folder picker: Files on iOS, the storage access
         // framework on Android (Downloads, Documents, an SD card...).
-        const directory = await Directory.pickDirectoryAsync().catch((error: unknown) => {
-          if (isPickerCancelled(error)) return null;
-          throw error;
-        });
+        const directory = await Directory.pickDirectoryAsync().catch(
+          (error: unknown) => {
+            if (isPickerCancelled(error)) return null;
+            throw error;
+          },
+        );
         if (!directory) return { status: "cancelled" };
-        const json = JSON.stringify(await exportAllData());
-        directory.createFile(fileName, "application/json").write(json);
+        await saveBackupTo(directory, fileName);
         return { status: "saved", fileName };
       }
 
-      await shareFile({
-        fileName,
-        contents: JSON.stringify(await exportAllData()),
-        mimeType: "application/json",
-        UTI: "public.json",
+      await assertSharingAvailable();
+      // Not deleted after sharing: see backupFiles.ts.
+      const snapshot = snapshotDatabase(createWorkDirectory(), fileName);
+      await Sharing.shareAsync(snapshot.uri, {
+        mimeType: BACKUP_MIME_TYPE,
+        UTI: BACKUP_UTI,
         dialogTitle: "Share your Rep Report backup",
       });
       return { status: "shared" };
@@ -91,14 +155,17 @@ export function useDataManagement() {
   });
 
   // A spreadsheet-friendly log of finished workouts. One-way: it can't be
-  // restored, the JSON backup is the only restorable format.
+  // restored, the database backup is the only restorable format.
   const csvMutation = useMutation({
+    meta: { handlesErrors: true },
     mutationFn: async (): Promise<CsvExportOutcome> => {
       const entries = await getWorkoutLogEntries();
       if (entries.length === 0) return { status: "empty" };
-      await shareFile({
-        fileName: workoutLogFileName(),
-        contents: buildWorkoutLogCsv(entries, { weightUnit, distanceUnit }),
+      await assertSharingAvailable();
+      const file = new File(createWorkDirectory(), workoutLogFileName());
+      file.create();
+      file.write(buildWorkoutLogCsv(entries, { weightUnit, distanceUnit }));
+      await Sharing.shareAsync(file.uri, {
         mimeType: "text/csv",
         UTI: "public.comma-separated-values-text",
         dialogTitle: "Export your workouts",
@@ -108,26 +175,32 @@ export function useDataManagement() {
   });
 
   const restoreMutation = useMutation({
+    meta: { handlesErrors: true },
     mutationFn: async (): Promise<RestoreOutcome> => {
-      // Any file type: saved backups often come back as octet-stream on
-      // Android. parseBackup rejects anything that isn't one.
-      const picked = await DocumentPicker.getDocumentAsync({
+      // Any file type: `.db` has no registered MIME type on Android, and
+      // saved backups often come back as octet-stream. The header is sniffed
+      // instead, and anything that isn't a backup is rejected.
+      const result = await DocumentPicker.getDocumentAsync({
         type: "*/*",
         copyToCacheDirectory: true,
       });
-      if (picked.canceled) return "cancelled";
-      const text = await new File(picked.assets[0].uri).text();
-      await importAllData(parseBackup(text));
+      if (result.canceled) return "cancelled";
+      // The picker's own copy in the cache: remove it whatever happens.
+      const picked = new File(result.assets[0].uri);
+      // `.finally` rather than try/finally, which the React Compiler can't
+      // lower inside a hook (it would skip compiling useDataManagement).
+      await restoreFrom(picked).finally(() => removeQuietly(picked));
       return "restored";
     },
     onSuccess: async (outcome) => {
-      if (outcome === "restored") await resetCache();
+      if (outcome === "restored") await afterDataReplaced();
     },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: deleteAllData,
-    onSuccess: resetCache,
+    meta: { handlesErrors: true },
+    mutationFn: async () => deleteAllData(),
+    onSuccess: afterDataReplaced,
   });
 
   return {

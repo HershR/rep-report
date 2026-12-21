@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Check, Trash2 } from "lucide-react-native";
@@ -15,18 +15,19 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
-import type { WorkoutSessionSet } from "@/features/workouts/types";
+import type { DistanceUnit, WeightUnit } from "@/db/schema";
+import { useUnitTextInput } from "@/features/workouts/hooks/useUnitTextInput";
+import type {
+  SetValuesPatch,
+  WorkoutSessionSet,
+} from "@/features/workouts/types";
 import {
-  durationDisplayToSeconds,
   formatDurationInput,
+  parseDurationText,
   secondsToDurationDisplay,
 } from "@/features/workouts/utils/durationInput";
-import {
-  distanceToText,
-  resolveDistanceText,
-  weightToText,
-} from "@/lib/units";
+import type { SetEntryField } from "@/features/workouts/utils/setEntry";
+import { distanceToText, resolveDistanceText, weightToText } from "@/lib/units";
 
 /** Digits share one advance width, so values line up down the column. */
 const TABULAR = { fontVariant: ["tabular-nums" as const] };
@@ -37,19 +38,13 @@ type WorkoutSetRowProps = {
   isCardio: boolean;
   /** First not-yet-completed set in the session - the one you are on. */
   isCurrent?: boolean;
+  weightUnit: WeightUnit;
+  distanceUnit: DistanceUnit;
   /** Strength sets open the keypad sheet instead of editing inline. */
-  onEditValue?: (setId: string, field: "reps" | "weight") => void;
-  commitOnChange?: boolean;
-  onUpdate: (
-    setId: string,
-    input: {
-      reps?: number | null;
-      weight?: number | null;
-      durationSeconds?: number | null;
-      distance?: number | null;
-      isCompleted?: boolean;
-    },
-  ) => void;
+  onEditValue: (setId: string, field: SetEntryField) => void;
+  /** Inline (cardio) field edits: values only. */
+  onEditValues: (setId: string, values: SetValuesPatch) => void;
+  onToggleCompleted: (setId: string, isCompleted: boolean) => void;
   onDelete: (setId: string) => void;
 };
 
@@ -57,18 +52,18 @@ function toText(value: number | null): string {
   return value === null ? "" : String(value);
 }
 
-
 export function WorkoutSetRow({
   index,
   workoutSet,
   isCardio,
   isCurrent = false,
+  weightUnit,
+  distanceUnit,
   onEditValue,
-  commitOnChange = false,
-  onUpdate,
+  onEditValues,
+  onToggleCompleted,
   onDelete,
 }: WorkoutSetRowProps) {
-  const { distanceUnit, weightUnit } = useAppSettings();
   const isCompleted = workoutSet.isCompleted === 1;
   const fieldBoxClass = isCompleted
     ? "border-border bg-primary/10"
@@ -103,41 +98,26 @@ export function WorkoutSetRow({
     transform: [{ scale: completeButtonScale.value }],
   }));
 
-  const [durationInput, setDurationInput] = useState("");
-  const [isDurationFocused, setIsDurationFocused] = useState(false);
-  const [distanceInput, setDistanceInput] = useState("");
-  const [isDistanceFocused, setIsDistanceFocused] = useState(false);
-  const [weightInput, setWeightInput] = useState("");
-  const [isWeightFocused] = useState(false);
-
-  useEffect(() => {
-    if (isDurationFocused) return;
-    setDurationInput(secondsToDurationDisplay(workoutSet.durationSeconds));
-  }, [workoutSet.durationSeconds, workoutSet.id, isDurationFocused]);
-
-  useEffect(() => {
-    if (isDistanceFocused) return;
-    setDistanceInput(distanceToText(workoutSet.distance, distanceUnit));
-  }, [workoutSet.distance, workoutSet.id, distanceUnit, isDistanceFocused]);
-
-  useEffect(() => {
-    if (isWeightFocused) return;
-    setWeightInput(weightToText(workoutSet.weight, weightUnit));
-  }, [workoutSet.weight, workoutSet.id, weightUnit, isWeightFocused]);
-
-  const commitDuration = () => {
-    setIsDurationFocused(false);
-    onUpdate(workoutSet.id, {
-      durationSeconds: durationDisplayToSeconds(durationInput),
-    });
-  };
-
-  const commitDistance = () => {
-    setIsDistanceFocused(false);
-    onUpdate(workoutSet.id, {
-      distance: resolveDistanceText(distanceInput, distanceUnit, [workoutSet.distance]),
-    });
-  };
+  // Committed while typing too, so Finish or Save with the field still
+  // focused keeps what was typed; resolved against the value at focus, so
+  // unit conversion never drifts it.
+  const duration = useUnitTextInput({
+    value: workoutSet.durationSeconds,
+    toText: secondsToDurationDisplay,
+    parse: parseDurationText,
+    formatText: formatDurationInput,
+    commitWhileTyping: true,
+    onCommit: (value) =>
+      onEditValues(workoutSet.id, { durationSeconds: value }),
+  });
+  const distance = useUnitTextInput({
+    value: workoutSet.distance,
+    toText: (km) => distanceToText(km, distanceUnit),
+    parse: (text, snapshot) =>
+      resolveDistanceText(text, distanceUnit, [snapshot]),
+    commitWhileTyping: true,
+    onCommit: (value) => onEditValues(workoutSet.id, { distance: value }),
+  });
 
   return (
     <View
@@ -170,41 +150,26 @@ export function WorkoutSetRow({
       {isCardio ? (
         <>
           <Input
-            className={cn("h-11 flex-1 px-2 text-center font-mono-semibold text-[17px]", fieldBoxClass, fieldTextClass)}
+            className={cn(
+              "h-11 flex-1 px-2 text-center font-mono-semibold text-[17px]",
+              fieldBoxClass,
+              fieldTextClass,
+            )}
             style={TABULAR}
-            value={durationInput}
-            onChangeText={(value) => {
-              const formatted = formatDurationInput(value);
-              setDurationInput(formatted);
-              if (commitOnChange) {
-                onUpdate(workoutSet.id, {
-                  durationSeconds: durationDisplayToSeconds(formatted),
-                });
-              }
-            }}
+            accessibilityLabel={`Set ${index + 1} time`}
             keyboardType="number-pad"
-            onFocus={() => setIsDurationFocused(true)}
-            onEndEditing={commitDuration}
-            onBlur={commitDuration}
-            onSubmitEditing={commitDuration}
+            {...duration}
           />
           <Input
-            className={cn("h-11 flex-1 px-2 text-center font-mono-semibold text-[17px]", fieldBoxClass, fieldTextClass)}
+            className={cn(
+              "h-11 flex-1 px-2 text-center font-mono-semibold text-[17px]",
+              fieldBoxClass,
+              fieldTextClass,
+            )}
             style={TABULAR}
-            value={distanceInput}
-            onChangeText={(value) => {
-              setDistanceInput(value);
-              if (commitOnChange) {
-                onUpdate(workoutSet.id, {
-                  distance: resolveDistanceText(value, distanceUnit, [workoutSet.distance]),
-                });
-              }
-            }}
+            accessibilityLabel={`Set ${index + 1} distance`}
             keyboardType="decimal-pad"
-            onFocus={() => setIsDistanceFocused(true)}
-            onEndEditing={commitDistance}
-            onBlur={commitDistance}
-            onSubmitEditing={commitDistance}
+            {...distance}
           />
         </>
       ) : (
@@ -212,7 +177,7 @@ export function WorkoutSetRow({
           <Pressable
             role="button"
             accessibilityLabel="Edit reps"
-            onPress={() => onEditValue?.(workoutSet.id, "reps")}
+            onPress={() => onEditValue(workoutSet.id, "reps")}
             className={cn(
               "h-11 flex-1 items-center justify-center rounded-md border px-2",
               fieldBoxClass,
@@ -228,7 +193,7 @@ export function WorkoutSetRow({
           <Pressable
             role="button"
             accessibilityLabel="Edit weight"
-            onPress={() => onEditValue?.(workoutSet.id, "weight")}
+            onPress={() => onEditValue(workoutSet.id, "weight")}
             className={cn(
               "h-11 flex-1 items-center justify-center rounded-md border px-2",
               fieldBoxClass,
@@ -238,7 +203,7 @@ export function WorkoutSetRow({
               style={TABULAR}
               className={cn("font-mono-semibold text-[17px]", fieldTextClass)}
             >
-              {weightInput}
+              {weightToText(workoutSet.weight, weightUnit)}
             </Text>
           </Pressable>
         </>
@@ -248,16 +213,23 @@ export function WorkoutSetRow({
         <Button
           variant={isCompleted ? "default" : "outline"}
           size="icon"
-          className={cn("size-11", isCurrent && !isCompleted && "border-primary/40")}
+          className={cn(
+            "size-11",
+            isCurrent && !isCompleted && "border-primary/40",
+          )}
           accessibilityLabel={`Set ${index + 1} done`}
           accessibilityState={{ checked: isCompleted }}
-          onPress={() => onUpdate(workoutSet.id, { isCompleted: !isCompleted })}
+          onPress={() => onToggleCompleted(workoutSet.id, !isCompleted)}
         >
           <Icon
             as={Check}
             className={cn(
               "size-5",
-              isCompleted ? "text-primary-foreground" : isCurrent ? "text-primary/70" : "text-text-4",
+              isCompleted
+                ? "text-primary-foreground"
+                : isCurrent
+                  ? "text-primary/70"
+                  : "text-text-4",
             )}
           />
         </Button>
@@ -272,7 +244,6 @@ export function WorkoutSetRow({
       >
         <Icon as={Trash2} className="text-text-4 size-4" />
       </Button>
-
     </View>
   );
 }

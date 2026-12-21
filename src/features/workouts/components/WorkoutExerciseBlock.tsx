@@ -1,33 +1,36 @@
 import { useRouter } from "expo-router";
-import { Check, ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react-native";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Plus,
+  Trash2,
+} from "lucide-react-native";
 import { Pressable, View } from "react-native";
 
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import type { DistanceUnit, WeightUnit } from "@/db/schema";
+import { isDurationTracked } from "@/features/exercises/tracking";
 import { WorkoutSetRow } from "@/features/workouts/components/WorkoutSetRow";
-import { isCardioExercise } from "@/features/workouts/utils/isCardioExercise";
-import type { WorkoutSessionExerciseWithDetails } from "@/features/workouts/types";
+import type {
+  SetValuesPatch,
+  WorkoutSessionExerciseWithDetails,
+} from "@/features/workouts/types";
+import type { SetEntryField } from "@/features/workouts/utils/setEntry";
 
 type WorkoutExerciseBlockProps = {
   workoutExercise: WorkoutSessionExerciseWithDetails;
-  commitSetChangesOnChange?: boolean;
+  weightUnit: WeightUnit;
+  distanceUnit: DistanceUnit;
   onAddSet: (workoutSessionExerciseId: string) => void;
   onRemoveExercise: (workoutSessionExerciseId: string) => void;
-  onUpdateSet: (
-    setId: string,
-    input: {
-      reps?: number | null;
-      weight?: number | null;
-      durationSeconds?: number | null;
-      distance?: number | null;
-      isCompleted?: boolean;
-    },
-  ) => void;
+  onEditValue: (setId: string, field: SetEntryField) => void;
+  onEditValues: (setId: string, values: SetValuesPatch) => void;
+  onToggleCompleted: (setId: string, isCompleted: boolean) => void;
   onDeleteSet: (setId: string) => void;
-  onEditValue?: (setId: string, field: "reps" | "weight") => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
   canMoveUp?: boolean;
@@ -36,12 +39,14 @@ type WorkoutExerciseBlockProps = {
 
 export function WorkoutExerciseBlock({
   workoutExercise,
-  commitSetChangesOnChange = false,
+  weightUnit,
+  distanceUnit,
   onAddSet,
   onRemoveExercise,
-  onUpdateSet,
-  onDeleteSet,
   onEditValue,
+  onEditValues,
+  onToggleCompleted,
+  onDeleteSet,
   onMoveUp,
   onMoveDown,
   canMoveUp = false,
@@ -52,11 +57,7 @@ export function WorkoutExerciseBlock({
     (workoutSet) => workoutSet.isCompleted !== 1,
   );
   const router = useRouter();
-  const { distanceUnit, weightUnit } = useAppSettings();
-  const showDuration = isCardioExercise(
-    workoutExercise.exercise.category,
-    workoutExercise.exercise.name,
-  );
+  const showDuration = isDurationTracked(workoutExercise.exercise.trackingType);
 
   const firstColumnLabel = showDuration ? "TIME" : "REPS";
   const secondColumnLabel = showDuration
@@ -147,9 +148,11 @@ export function WorkoutExerciseBlock({
               workoutSet={workoutSet}
               isCardio={showDuration}
               isCurrent={index === currentSetIndex}
+              weightUnit={weightUnit}
+              distanceUnit={distanceUnit}
               onEditValue={onEditValue}
-              commitOnChange={commitSetChangesOnChange}
-              onUpdate={onUpdateSet}
+              onEditValues={onEditValues}
+              onToggleCompleted={onToggleCompleted}
               onDelete={onDeleteSet}
             />
           ))}

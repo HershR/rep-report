@@ -4,7 +4,6 @@ import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
 import { format } from "date-fns";
-import { useRouter, type Href } from "expo-router";
 import { toast } from "sonner-native";
 
 import { CustomScreen } from "@/components/common";
@@ -12,11 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/text";
+import { restoreErrorDescription } from "@/features/backup/errors";
 import { useDataManagement } from "@/features/backup/hooks/useDataManagement";
 import { useProfile } from "@/features/profile/hooks/useProfile";
+import { formatDateOfBirth } from "@/features/profile/utils/dateOfBirth";
 
 export default function OnboardingScreen() {
-  const router = useRouter();
   const { saveProfile, isSaving } = useProfile();
   const { restoreData, isBusy: isRestoring } = useDataManagement();
   const [displayName, setDisplayName] = useState("");
@@ -43,9 +43,10 @@ export default function OnboardingScreen() {
     }
     await saveProfile({
       displayName: displayName.trim(),
-      dateOfBirth: dateOfBirth ? dateOfBirth.toISOString() : null,
+      dateOfBirth: dateOfBirth ? formatDateOfBirth(dateOfBirth) : null,
     });
-    router.replace("/(tabs)/home");
+    // No navigation: the saved profile flips the root guard, which removes
+    // this screen and lands on Home.
   };
 
   // A fresh install lands here, so this is where someone coming back from a
@@ -54,14 +55,11 @@ export default function OnboardingScreen() {
     try {
       const outcome = await restoreData();
       if (outcome === "cancelled") return;
+      // The restored profile flips the root guard to the main app.
       toast.success("Backup restored");
-      router.replace("/" as Href);
     } catch (error) {
       toast.error("Restore failed", {
-        description:
-          error instanceof Error && error.name === "BackupFormatError"
-            ? error.message
-            : "Nothing on this device was changed.",
+        description: restoreErrorDescription(error),
       });
     }
   };
@@ -90,14 +88,18 @@ export default function OnboardingScreen() {
             autoFocus
           />
           {nameError ? (
-            <Text className="text-destructive text-sm">Enter your name to continue.</Text>
+            <Text className="text-destructive text-sm">
+              Enter your name to continue.
+            </Text>
           ) : null}
         </View>
 
         <View className="gap-2">
           <Label>Date of birth (optional)</Label>
           <Button variant="outline" onPress={() => setShowDobPicker(true)}>
-            <Text>{dateOfBirth ? format(dateOfBirth, "PPP") : "Set date of birth"}</Text>
+            <Text>
+              {dateOfBirth ? format(dateOfBirth, "PPP") : "Set date of birth"}
+            </Text>
           </Button>
           {showDobPicker ? (
             <DateTimePicker
@@ -109,7 +111,12 @@ export default function OnboardingScreen() {
         </View>
       </View>
 
-      <Button size="lg" className="mt-10" loading={isSaving} onPress={() => void onGetStarted()}>
+      <Button
+        size="lg"
+        className="mt-10"
+        loading={isSaving}
+        onPress={() => void onGetStarted()}
+      >
         <Text>Get started</Text>
       </Button>
       <Button

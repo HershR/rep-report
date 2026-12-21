@@ -2,6 +2,7 @@ import type {
   ExerciseSearchPage,
   ExerciseSearchResult,
 } from "@/features/exercises/types";
+import { trackingTypeForCategory } from "@/features/exercises/tracking";
 import type {
   WgerApiListResponse,
   WgerExerciseInfo,
@@ -53,13 +54,14 @@ export function mapWgerExerciseToSearchResult(
   const name =
     input.name?.trim() || translation?.name?.trim() || `Exercise ${input.id}`;
   const description = stripHtml(translation?.description ?? input.description);
+  const category = categoryName(input.category);
 
   return {
     id: String(input.id),
     wgerExerciseId: input.id,
     name,
     description,
-    category: categoryName(input.category),
+    category,
     equipment: (input.equipment ?? [])
       .map(entityName)
       .filter((item): item is string => Boolean(item)),
@@ -71,6 +73,7 @@ export function mapWgerExerciseToSearchResult(
       .filter((item): item is string => Boolean(item)),
     imageUrl: imageUrl(input.images),
     source: "wger",
+    trackingType: trackingTypeForCategory(category),
     isFavorite: false,
   };
 }

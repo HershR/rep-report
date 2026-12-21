@@ -32,7 +32,10 @@ type TemplateEditorProps = {
   initialTemplate?: WorkoutTemplate | null;
   favorites: Exercise[];
   isSaving?: boolean;
+  /** Must not reject: the screen catches a failed save and reports it. */
   onSave: (value: TemplateEditorValue) => Promise<void>;
+  /** Whether the form differs from what it was loaded with. */
+  onDirtyChange?: (isDirty: boolean) => void;
 };
 
 function createLocalId() {
@@ -62,12 +65,14 @@ function getDefaultValues(
       localId: createLocalId(),
       exerciseId: templateExercise.exerciseId,
       exerciseName: templateExercise.exercise.name,
-      exerciseCategory: templateExercise.exercise.category,
+      trackingType: templateExercise.exercise.trackingType,
       orderIndex: templateExercise.orderIndex,
       sets: templateExercise.sets.map((set) => ({
         id: set.id,
         localId: createLocalId(),
-        repsText: numberToText(set.targetReps),
+        // Older templates could store 0, which the editor no longer accepts:
+        // open it as "no target" rather than blocking Save.
+        repsText: numberToText(set.targetReps || null),
         weightText: numberToText(set.targetWeight),
         durationText: numberToText(set.targetDurationSeconds),
         distanceText: numberToText(set.targetDistance),
@@ -182,7 +187,7 @@ function ExerciseField({
     <TemplateExerciseBlock
       exerciseId={exercise.exerciseId}
       exerciseName={exercise.exerciseName}
-      exerciseCategory={exercise.exerciseCategory}
+      trackingType={exercise.trackingType}
       sets={exercise.sets}
       onAddSet={onAddSet}
       onDeleteExercise={onDeleteExercise}
@@ -211,6 +216,7 @@ export function TemplateEditor({
   favorites,
   isSaving = false,
   onSave,
+  onDirtyChange,
 }: TemplateEditorProps) {
   const [showAddExerciseSheet, setShowAddExerciseSheet] = useState(false);
   const {
@@ -218,7 +224,7 @@ export function TemplateEditor({
     handleSubmit,
     reset,
     setValue,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<TemplateEditorFormValues>({
     resolver: zodResolver(templateEditorFormSchema),
     defaultValues: getDefaultValues(initialTemplate),
@@ -238,12 +244,16 @@ export function TemplateEditor({
     reset(getDefaultValues(initialTemplate));
   }, [initialTemplate, reset]);
 
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
   const onAddExercise = (exercise: Exercise) => {
     append({
       localId: createLocalId(),
       exerciseId: exercise.id,
       exerciseName: exercise.name,
-      exerciseCategory: exercise.category,
+      trackingType: exercise.trackingType,
       orderIndex: exerciseFields.length,
       sets: [],
     });
@@ -330,10 +340,7 @@ export function TemplateEditor({
         </View>
       )}
 
-      <Button
-        variant="outline"
-        onPress={() => setShowAddExerciseSheet(true)}
-      >
+      <Button variant="outline" onPress={() => setShowAddExerciseSheet(true)}>
         <Text>Add exercise</Text>
       </Button>
 

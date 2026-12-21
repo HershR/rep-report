@@ -12,6 +12,36 @@ export type WorkoutSetInput = {
   setType?: SetType;
 };
 
+/** The values a set's fields can be edited to; `undefined` leaves one alone. */
+export type SetValuesPatch = Pick<
+  WorkoutSetInput,
+  "reps" | "weight" | "durationSeconds" | "distance"
+>;
+
+/**
+ * Everything the shared workout editor can do to a workout. The live workout
+ * writes each action straight to SQLite; the history editor applies them to a
+ * draft that is saved in one transaction.
+ */
+export type WorkoutEditorActions = {
+  addExercise: (exercise: Exercise) => void;
+  removeExercise: (workoutSessionExerciseId: string) => void;
+  /** Only where exercises can be reordered (the history editor). */
+  moveExercise?: (from: number, to: number) => void;
+  addSet: (workoutSessionExerciseId: string) => void;
+  /** Writes values only: never ticks a set, starts rest or checks for a PR. */
+  editSet: (setId: string, values: SetValuesPatch) => void;
+  /**
+   * Like `editSet`, for a discrete commit (the keypad sheet's Save) that must
+   * be visible at once: reopening the sheet reads it straight back. Defaults
+   * to `editSet` where edits aren't debounced.
+   */
+  saveSet?: (setId: string, values: SetValuesPatch) => void;
+  /** Ticks (logs) or unticks a set, with any values entered alongside. */
+  setCompleted: (setId: string, isCompleted: boolean, values?: SetValuesPatch) => void;
+  deleteSet: (setId: string) => void;
+};
+
 export type WorkoutSessionSet = WorkoutSet;
 
 export type WorkoutSessionExerciseWithDetails = WorkoutSessionExercise & {
@@ -35,40 +65,21 @@ export type WorkoutDetailFormValues = {
   exercises: WorkoutDetailFormExercise[];
 };
 
-export const workoutSetValueSchema = z
-  .union([z.number(), z.null()])
-  .refine((value) => value === null || value >= 0, "Value must be 0 or greater");
+/** End before start is refused; the editor rolls an end time past midnight forward a day. */
+export const WORKOUT_END_BEFORE_START_MESSAGE = "End time must be after the start time";
 
-export const workoutDetailSetSchema = z.object({
-  id: z.string(),
-  workoutSessionExerciseId: z.string(),
-  orderIndex: z.number().int().min(0),
-  reps: workoutSetValueSchema,
-  weight: workoutSetValueSchema,
-  durationSeconds: workoutSetValueSchema,
-  distance: workoutSetValueSchema,
-  isCompleted: z.number().int().min(0).max(1),
-  setType: z.custom<SetType>(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-
-export const workoutDetailExerciseSchema = z.object({
-  id: z.string(),
-  workoutSessionId: z.string(),
-  exerciseId: z.string(),
-  orderIndex: z.number().int().min(0),
-  notes: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-  exercise: z.custom<Exercise>(),
-  sets: z.array(workoutDetailSetSchema),
-});
-
-export const workoutDetailFormSchema = z.object({
-  name: z.string().trim().min(1, "Workout name is required"),
-  notes: z.string(),
-  startedAt: z.string(),
-  completedAt: z.string().nullable(),
-  exercises: z.array(workoutDetailExerciseSchema),
-});
+export const workoutDetailFormSchema = z
+  .object({
+    // No "required" rule: the repository already saves a blank name as "Workout".
+    name: z.string(),
+    notes: z.string(),
+    startedAt: z.string(),
+    completedAt: z.string().nullable(),
+    exercises: z.array(z.custom<WorkoutDetailFormExercise>()),
+  })
+  .refine(
+    (values) =>
+      values.completedAt === null ||
+      Date.parse(values.completedAt) >= Date.parse(values.startedAt),
+    { message: WORKOUT_END_BEFORE_START_MESSAGE, path: ["completedAt"] },
+  );

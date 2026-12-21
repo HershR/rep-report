@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import type { DistanceUnit, HeightUnit, WeightUnit } from "@/db/schema";
 import {
@@ -6,8 +11,21 @@ import {
   updateAppSettings,
 } from "@/features/profile/repositories/appSettingsRepository";
 
+export const APP_SETTINGS_QUERY_KEY = ["app-settings"] as const;
+
 /**
- * What every screen shows before settings have loaded. Matches the seeded
+ * The root layout loads this before mounting any screen, and a restore or wipe
+ * refetches it in place rather than resetting it, so screens never see the
+ * defaults below while real settings exist. A metric user's input briefly
+ * parsed as lb used to be stored that way.
+ */
+export const appSettingsQueryOptions = queryOptions({
+  queryKey: APP_SETTINGS_QUERY_KEY,
+  queryFn: getAppSettings,
+});
+
+/**
+ * What every screen shows if settings are missing. Matches the seeded
  * defaults (`src/db/seed.ts`), so the first frame never disagrees with the
  * second - screens used to fall back to "kg" in some places and "lb" in others.
  */
@@ -21,15 +39,12 @@ const DEFAULTS = {
 
 export function useAppSettings() {
   const queryClient = useQueryClient();
-  const settingsQuery = useQuery({
-    queryKey: ["app-settings"],
-    queryFn: getAppSettings,
-  });
+  const settingsQuery = useQuery(appSettingsQueryOptions);
 
   const updateMutation = useMutation({
     mutationFn: updateAppSettings,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["app-settings"] });
+      void queryClient.invalidateQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
     },
   });
 

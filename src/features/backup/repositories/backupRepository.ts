@@ -1,5 +1,13 @@
-import { db } from "@/db/client";
-import journal from "@/db/migrations/meta/_journal.json";
+import { getTableName } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/expo-sqlite";
+import { File, type Directory } from "expo-file-system";
+import { backupDatabaseSync, openDatabaseSync, type SQLiteDatabase } from "expo-sqlite";
+
+import { db, sqlite, type Database } from "@/db/client";
+import { APP_MIGRATIONS, LATEST_MIGRATION_MILLIS, runAppMigrations } from "@/db/init";
+import { createExpoExecutor } from "@/db/expoExecutor";
+import { getLastAppliedMigrationMillis, MIGRATIONS_TABLE, runMigrations } from "@/db/migrate";
+import * as schema from "@/db/schema";
 import {
   appSettings,
   exercises,
@@ -12,128 +20,80 @@ import {
   workoutTemplateSets,
   workoutTemplates,
 } from "@/db/schema";
-import { seedDefaultAppSettings } from "@/db/seed";
-import { chunk, nowUtc } from "@/db/utils";
+import { createUuid, nowUtc } from "@/db/utils";
+import { assessBackupVersion } from "@/features/backup/backupCompatibility";
+import {
+  BackupFormatError,
+  DAMAGED_BACKUP_MESSAGE,
+  NOT_A_BACKUP_MESSAGE,
+  RestoreRollbackError,
+} from "@/features/backup/errors";
 
 /**
  * Whole-database backup for an offline-only app: everything a user has lives
- * in this one SQLite file, so a reinstall without a backup loses it all.
+ * in one SQLite file, so a reinstall without a backup loses it all.
  *
- * A backup records the migration it was taken at, and only a backup from the
- * same schema can be restored - a row shape from another migration would
- * either fail to insert or land with the wrong meaning.
+ * A backup is a copy of that file, made with SQLite's online backup API, so it
+ * is a consistent snapshot and carries its own migration history. Restoring
+ * migrates an older backup forward to this build's schema; only a backup made
+ * by a newer build is refused.
+ *
+ * Everything here is synchronous: nothing else can touch the database while a
+ * snapshot is taken or the live database is being replaced.
  */
-
-export const BACKUP_FORMAT = "rep-report-backup";
-export const BACKUP_VERSION = 1;
-
-const CURRENT_MIGRATION = journal.entries[journal.entries.length - 1].tag;
-
-export type BackupData = {
-  exercises: (typeof exercises.$inferSelect)[];
-  workoutTemplates: (typeof workoutTemplates.$inferSelect)[];
-  workoutTemplateExercises: (typeof workoutTemplateExercises.$inferSelect)[];
-  workoutTemplateSets: (typeof workoutTemplateSets.$inferSelect)[];
-  workoutSessions: (typeof workoutSessions.$inferSelect)[];
-  workoutSessionExercises: (typeof workoutSessionExercises.$inferSelect)[];
-  workoutSets: (typeof workoutSets.$inferSelect)[];
-  profile: (typeof profile.$inferSelect)[];
-  measurements: (typeof measurements.$inferSelect)[];
-  appSettings: (typeof appSettings.$inferSelect)[];
-};
-
-export type BackupFile = {
-  format: typeof BACKUP_FORMAT;
-  version: number;
-  migration: string;
-  exportedAt: string;
-  data: BackupData;
-};
-
-const TABLE_KEYS: (keyof BackupData)[] = [
-  "exercises",
-  "workoutTemplates",
-  "workoutTemplateExercises",
-  "workoutTemplateSets",
-  "workoutSessions",
-  "workoutSessionExercises",
-  "workoutSets",
-  "profile",
-  "measurements",
-  "appSettings",
-];
-
-export class BackupFormatError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "BackupFormatError";
-  }
-}
-
-export async function exportAllData(): Promise<BackupFile> {
-  return {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    migration: CURRENT_MIGRATION,
-    exportedAt: nowUtc(),
-    data: {
-      exercises: await db.select().from(exercises),
-      workoutTemplates: await db.select().from(workoutTemplates),
-      workoutTemplateExercises: await db.select().from(workoutTemplateExercises),
-      workoutTemplateSets: await db.select().from(workoutTemplateSets),
-      workoutSessions: await db.select().from(workoutSessions),
-      workoutSessionExercises: await db.select().from(workoutSessionExercises),
-      workoutSets: await db.select().from(workoutSets),
-      profile: await db.select().from(profile),
-      measurements: await db.select().from(measurements),
-      appSettings: await db.select().from(appSettings),
-    },
-  };
-}
-
-/**
- * Checks the envelope of an untrusted backup file. Row contents are left to
- * the database: NOT NULL, foreign keys and the one-active-workout index all
- * reject bad rows inside the restore transaction, which then rolls back.
- */
-export function parseBackup(text: string): BackupFile {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new BackupFormatError("That file isn't a Rep Report backup.");
-  }
-
-  if (typeof parsed !== "object" || parsed === null) {
-    throw new BackupFormatError("That file isn't a Rep Report backup.");
-  }
-  const candidate = parsed as Partial<BackupFile>;
-  if (candidate.format !== BACKUP_FORMAT) {
-    throw new BackupFormatError("That file isn't a Rep Report backup.");
-  }
-  if (candidate.version !== BACKUP_VERSION || candidate.migration !== CURRENT_MIGRATION) {
-    throw new BackupFormatError(
-      "This backup was made by a different version of Rep Report and can't be restored here.",
-    );
-  }
-
-  const data = candidate.data as Partial<Record<keyof BackupData, unknown>> | undefined;
-  if (typeof data !== "object" || data === null) {
-    throw new BackupFormatError("This backup is incomplete.");
-  }
-  for (const key of TABLE_KEYS) {
-    const rows = data[key];
-    if (!Array.isArray(rows) || !rows.every((row) => typeof row === "object" && row !== null)) {
-      throw new BackupFormatError("This backup is incomplete.");
-    }
-  }
-  return candidate as BackupFile;
-}
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** Every table the app owns. A restored database must have all of them. */
+const APP_TABLE_NAMES = [
+  exercises,
+  workoutTemplates,
+  workoutTemplateExercises,
+  workoutTemplateSets,
+  workoutSessions,
+  workoutSessionExercises,
+  workoutSets,
+  profile,
+  measurements,
+  appSettings,
+].map((table) => getTableName(table));
+
+const SAFETY_SNAPSHOT_NAME = "before-restore.db";
+
+function closeQuietly(database: SQLiteDatabase | null): void {
+  try {
+    database?.closeSync();
+  } catch {
+    // Already closed, or the work folder is about to be deleted anyway.
+  }
+}
+
+/**
+ * Copies `source` over `dest` in a single backup step. Within one step SQLite
+ * writes the destination inside its own write transaction, so a step that
+ * fails part-way leaves the destination as it was.
+ */
+function copyDatabase(source: SQLiteDatabase, dest: SQLiteDatabase): void {
+  backupDatabaseSync({ sourceDatabase: source, destDatabase: dest });
+}
+
+/**
+ * Snapshots the live database into a new file `fileName` in `directory`.
+ * Rollback journal mode, so the one file is the whole backup.
+ */
+export function snapshotDatabase(directory: Directory, fileName: string): File {
+  const snapshot = openDatabaseSync(fileName, { useNewConnection: true }, directory.uri);
+  try {
+    copyDatabase(sqlite, snapshot);
+    snapshot.execSync("PRAGMA journal_mode = DELETE");
+  } finally {
+    closeQuietly(snapshot);
+  }
+  return new File(directory, fileName);
+}
+
 /** Children before parents, so `restrict` foreign keys never fire. */
-function deleteEverything(tx: Transaction): void {
+export function deleteEverything(tx: Transaction): void {
   tx.delete(workoutSets).run();
   tx.delete(workoutSessionExercises).run();
   tx.delete(workoutSessions).run();
@@ -147,42 +107,159 @@ function deleteEverything(tx: Transaction): void {
 }
 
 /**
- * Replaces everything on the device with the backup, in one transaction: a
- * row the database rejects rolls the whole restore back, leaving the current
- * data exactly as it was.
- *
- * `db.transaction` on expo-sqlite is synchronous - nothing inside awaits.
+ * Adds the default settings row when there is none. Synchronous, so it can
+ * run inside a transaction. Every column but the id and timestamps takes its
+ * schema default, which is the same set `seedDefaultAppSettings` writes.
  */
-export async function importAllData(backup: BackupFile): Promise<void> {
-  const { data } = backup;
-
-  db.transaction((tx) => {
-    deleteEverything(tx);
-    // Parents before children.
-    for (const batch of chunk(data.exercises)) tx.insert(exercises).values(batch).run();
-    for (const batch of chunk(data.workoutTemplates)) tx.insert(workoutTemplates).values(batch).run();
-    for (const batch of chunk(data.workoutTemplateExercises)) {
-      tx.insert(workoutTemplateExercises).values(batch).run();
-    }
-    for (const batch of chunk(data.workoutTemplateSets)) tx.insert(workoutTemplateSets).values(batch).run();
-    for (const batch of chunk(data.workoutSessions)) tx.insert(workoutSessions).values(batch).run();
-    for (const batch of chunk(data.workoutSessionExercises)) {
-      tx.insert(workoutSessionExercises).values(batch).run();
-    }
-    for (const batch of chunk(data.workoutSets)) tx.insert(workoutSets).values(batch).run();
-    for (const batch of chunk(data.profile)) tx.insert(profile).values(batch).run();
-    for (const batch of chunk(data.measurements)) tx.insert(measurements).values(batch).run();
-    for (const batch of chunk(data.appSettings)) tx.insert(appSettings).values(batch).run();
-  });
-
-  // A backup without settings still needs them.
-  await seedDefaultAppSettings();
+export function insertDefaultSettingsIfMissing(target: Database | Transaction): void {
+  const existing = target.select({ id: appSettings.id }).from(appSettings).limit(1).get();
+  if (existing) return;
+  const timestamp = nowUtc();
+  target
+    .insert(appSettings)
+    .values({ id: createUuid(), createdAt: timestamp, updatedAt: timestamp })
+    .run();
 }
 
-/** Wipes every table, then restores default settings - a fresh install. */
-export async function deleteAllData(): Promise<void> {
+function countRows(database: SQLiteDatabase, table: string): number {
+  return database.getFirstSync<{ count: number }>(`SELECT count(*) AS count FROM "${table}"`)
+    ?.count ?? -1;
+}
+
+/**
+ * Checks an opened backup and brings it up to this build's schema, in place.
+ * It is a private copy, so migrating it touches nothing the user has.
+ * Throws `BackupFormatError` for anything that can't be restored.
+ */
+function prepareBackup(backup: SQLiteDatabase): void {
+  const executor = createExpoExecutor(backup);
+
+  let lastApplied: number | null;
+  let foreignObjects: number;
+  try {
+    const [integrity] = backup.getAllSync<{ integrity_check: string }>("PRAGMA integrity_check");
+    if (integrity?.integrity_check !== "ok") throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
+    if (backup.getAllSync("PRAGMA foreign_key_check").length > 0) {
+      throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
+    }
+    // A single self-contained file from here on, whatever mode it was saved in.
+    backup.execSync("PRAGMA journal_mode = DELETE");
+    lastApplied = getLastAppliedMigrationMillis(executor);
+    foreignObjects =
+      backup.getFirstSync<{ count: number }>(
+        "SELECT count(*) AS count FROM sqlite_master WHERE type IN ('trigger', 'view')",
+      )?.count ?? 0;
+  } catch (error) {
+    // SQLite throws "file is not a database" and the like for a broken file.
+    if (error instanceof BackupFormatError) throw error;
+    throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
+  }
+
+  const version = assessBackupVersion(
+    lastApplied,
+    APP_MIGRATIONS.map((migration) => migration.folderMillis),
+    LATEST_MIGRATION_MILLIS,
+  );
+  if (version.status === "newer") {
+    throw new BackupFormatError(
+      "This backup was made by a newer version of Rep Report. Update the app, then restore it.",
+    );
+  }
+  // The app's schema has no triggers or views; one in the file would come
+  // along into the live database and run on the app's own writes.
+  if (version.status === "unknown" || foreignObjects > 0) {
+    throw new BackupFormatError(NOT_A_BACKUP_MESSAGE);
+  }
+
+  if (version.needsMigration) {
+    try {
+      runMigrations(executor, APP_MIGRATIONS);
+    } catch {
+      throw new BackupFormatError(
+        "This backup couldn't be updated for this version of Rep Report.",
+      );
+    }
+  }
+
+  const tables = new Set(
+    backup
+      .getAllSync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .map((row) => row.name),
+  );
+  if (!APP_TABLE_NAMES.every((name) => tables.has(name))) {
+    throw new BackupFormatError(NOT_A_BACKUP_MESSAGE);
+  }
+
+  insertDefaultSettingsIfMissing(drizzle(backup, { schema }));
+}
+
+/**
+ * A backup step that can't get its locks reports success without copying
+ * anything, so confirm the live database now holds what the backup does.
+ */
+function assertCopied(source: SQLiteDatabase): void {
+  for (const table of [MIGRATIONS_TABLE, ...APP_TABLE_NAMES]) {
+    if (countRows(sqlite, table) !== countRows(source, table)) {
+      throw new Error("The backup wasn't copied completely.");
+    }
+  }
+}
+
+/**
+ * Replaces everything on the device with the SQLite backup `file`, a private
+ * copy inside `workDirectory` (which also holds the safety snapshot).
+ *
+ * The backup is validated and migrated in its own file first, so a bad one is
+ * rejected before the live database is touched. Then the live database is
+ * snapshotted and overwritten; if that or anything after it fails, the
+ * snapshot is copied back, so a failed restore changes nothing.
+ */
+export function restoreDatabaseFile(file: File, workDirectory: Directory): void {
+  let backup: SQLiteDatabase | null = null;
+  let safety: SQLiteDatabase | null = null;
+  try {
+    try {
+      backup = openDatabaseSync(file.name, { useNewConnection: true }, file.parentDirectory.uri);
+    } catch {
+      throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
+    }
+    prepareBackup(backup);
+
+    safety = openDatabaseSync(SAFETY_SNAPSHOT_NAME, { useNewConnection: true }, workDirectory.uri);
+    copyDatabase(sqlite, safety);
+
+    try {
+      copyDatabase(backup, sqlite);
+      assertCopied(backup);
+      // A no-op for the schema (the backup is already current); it also
+      // leaves `foreign_keys` ON, as every other path into the app does.
+      runAppMigrations();
+    } catch (error) {
+      try {
+        copyDatabase(safety, sqlite);
+        runAppMigrations();
+      } catch (rollbackError) {
+        throw new RestoreRollbackError(rollbackError);
+      }
+      throw error;
+    }
+  } finally {
+    closeQuietly(backup);
+    closeQuietly(safety);
+  }
+}
+
+/** Wipes every table back to a fresh install's state, then reclaims the space. */
+export function deleteAllData(): void {
   db.transaction((tx) => {
     deleteEverything(tx);
+    insertDefaultSettingsIfMissing(tx);
   });
-  await seedDefaultAppSettings();
+  try {
+    // Deleted rows otherwise linger in free pages until overwritten.
+    sqlite.execSync("VACUUM");
+  } catch {
+    // Only space is lost: SQLite refuses to VACUUM while another statement
+    // is mid-flight, and the data is already gone either way.
+  }
 }

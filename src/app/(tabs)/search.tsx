@@ -1,10 +1,15 @@
 import { useRouter, type Href } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useReducer, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react-native";
 import { Pressable, View } from "react-native";
 import { FlashList } from "@shopify/flash-list";
 
-import { CustomScreen, EmptyState, ErrorState, LoadingState } from "@/components/common";
+import {
+  CustomScreen,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
@@ -13,6 +18,14 @@ import { ExerciseRow } from "@/features/exercises/components/ExerciseRow";
 import { ExerciseFilterModal } from "@/features/exercises/components/ExerciseFilterModal";
 import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
 import { useExerciseSearch } from "@/features/exercises/hooks/useExerciseSearch";
+import {
+  activeFilterCount,
+  describeEmptySearch,
+  exerciseSearchReducer,
+  INITIAL_EXERCISE_SEARCH_STATE,
+  type SearchEmptyAction,
+  type SearchFilterKind,
+} from "@/features/exercises/searchFilters";
 import type { ExerciseFilterOption } from "@/features/exercises/types";
 import {
   wgerCategories,
@@ -20,138 +33,207 @@ import {
   wgerMuscles,
 } from "@/services/wger/constants";
 
+function byName(a: ExerciseFilterOption, b: ExerciseFilterOption): number {
+  return a.name.localeCompare(b.name);
+}
+
+const CATEGORY_OPTIONS: ExerciseFilterOption[] = Object.entries(wgerCategories)
+  .map(([id, name]) => ({ id: Number(id), name }))
+  .sort(byName);
+
+const EQUIPMENT_OPTIONS: ExerciseFilterOption[] = Object.entries(wgerEquipment)
+  .map(([id, name]) => ({ id: Number(id), name }))
+  .sort(byName);
+
+const MUSCLE_OPTIONS: ExerciseFilterOption[] = wgerMuscles
+  .map((item) => ({ id: item.id, name: item.name_en || item.name }))
+  .sort(byName);
+
+const FILTER_OPTIONS: Record<SearchFilterKind, ExerciseFilterOption[]> = {
+  categoryIds: CATEGORY_OPTIONS,
+  equipmentIds: EQUIPMENT_OPTIONS,
+  muscleIds: MUSCLE_OPTIONS,
+};
+
+const FILTER_FALLBACK_LABELS: Record<SearchFilterKind, string> = {
+  categoryIds: "Category",
+  equipmentIds: "Equipment",
+  muscleIds: "Muscle",
+};
+
+const FILTER_KINDS: SearchFilterKind[] = [
+  "categoryIds",
+  "equipmentIds",
+  "muscleIds",
+];
+
 export default function SearchScreen() {
   const router = useRouter();
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
-  const [pendingPage, setPendingPage] = useState<number | null>(null);
   const [filterModalVisible, setFilterModalVisible] = useState(false);
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([]);
-  const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<number[]>(
-    [],
-  );
-  const [selectedMuscleIds, setSelectedMuscleIds] = useState<number[]>([]);
-
-  const categoryOptions = useMemo<ExerciseFilterOption[]>(
-    () =>
-      Object.entries(wgerCategories)
-        .map(([id, name]) => ({
-          id: Number(id),
-          name,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [],
-  );
-
-  const equipmentOptions = useMemo<ExerciseFilterOption[]>(
-    () =>
-      Object.entries(wgerEquipment)
-        .map(([id, name]) => ({
-          id: Number(id),
-          name,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [],
-  );
-
-  const muscleOptions = useMemo<ExerciseFilterOption[]>(
-    () =>
-      wgerMuscles
-        .map((item) => ({
-          id: item.id,
-          name: item.name_en || item.name,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [],
-  );
-
-  const filters = useMemo(
-    () => ({
-      query,
-      page,
-      limit: 20,
-      categoryIds: selectedCategoryIds,
-      equipmentIds: selectedEquipmentIds,
-      muscleIds: selectedMuscleIds,
-    }),
-    [query, page, selectedCategoryIds, selectedEquipmentIds, selectedMuscleIds],
+  const [search, dispatch] = useReducer(
+    exerciseSearchReducer,
+    INITIAL_EXERCISE_SEARCH_STATE,
   );
 
   const {
     items,
     total,
-    nextPage,
-    previousPage,
     isLoading,
-    isFetching,
+    isPlaceholderData,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
     isError,
+    isNextPageError,
     isUnavailable,
     debouncedQuery,
     refetch,
-  } = useExerciseSearch(filters);
-  const { saveFavoriteExercise, removeFavoriteExercise } =
-    useFavoriteExercises();
+  } = useExerciseSearch(search);
+  const { setFavorite } = useFavoriteExercises();
 
-  const onToggleFavorite = async (exercise: (typeof items)[number]) => {
-    if (exercise.isFavorite) {
-      await removeFavoriteExercise({ wgerExerciseId: exercise.wgerExerciseId });
-      return;
-    }
-    await saveFavoriteExercise(exercise);
-  };
+  const filterCount = activeFilterCount(search);
+  const clearFilters = () => dispatch({ type: "clearFilters" });
+  const createCustomExercise = (initialName: string) =>
+    router.push(
+      initialName
+        ? { pathname: "/exercise/new", params: { initialName } }
+        : "/exercise/new",
+    );
 
-  const clearFilters = () => {
-    setSelectedCategoryIds([]);
-    setSelectedEquipmentIds([]);
-    setSelectedMuscleIds([]);
-    setPage(1);
-  };
-
-  const totalPages = Math.max(1, Math.ceil(total / 20));
-
-  useEffect(() => {
-    if (!isFetching) {
-      setPendingPage(null);
-    }
-  }, [isFetching]);
-
-  const onChangeQuery = (value: string) => {
-    setQuery(value);
-    setPage(1);
-    setPendingPage(null);
-  };
-
-  const activeFilterCount =
-    selectedCategoryIds.length +
-    selectedEquipmentIds.length +
-    selectedMuscleIds.length;
-
-  const activeFilterChips = [
-    ...selectedCategoryIds.map((id) => ({
-      key: `category-${id}`,
+  const activeFilterChips = FILTER_KINDS.flatMap((filter) =>
+    search[filter].map((id) => ({
+      key: `${filter}-${id}`,
       label:
-        categoryOptions.find((option) => option.id === id)?.name ?? "Category",
-      onRemove: () =>
-        setSelectedCategoryIds((prev) => prev.filter((item) => item !== id)),
+        FILTER_OPTIONS[filter].find((option) => option.id === id)?.name ??
+        FILTER_FALLBACK_LABELS[filter],
+      onRemove: () => dispatch({ type: "removeFilter", filter, id }),
     })),
-    ...selectedEquipmentIds.map((id) => ({
-      key: `equipment-${id}`,
-      label:
-        equipmentOptions.find((option) => option.id === id)?.name ??
-        "Equipment",
-      onRemove: () =>
-        setSelectedEquipmentIds((prev) => prev.filter((item) => item !== id)),
-    })),
-    ...selectedMuscleIds.map((id) => ({
-      key: `muscle-${id}`,
-      label: muscleOptions.find((option) => option.id === id)?.name ?? "Muscle",
-      onRemove: () =>
-        setSelectedMuscleIds((prev) => prev.filter((item) => item !== id)),
-    })),
-  ];
+  );
+
+  const emptyState = describeEmptySearch({
+    query: debouncedQuery,
+    filterCount,
+  });
+  const emptyActions = emptyState.actions.map((action: SearchEmptyAction) =>
+    action === "clearFilters"
+      ? { label: "Clear filters", onPress: clearFilters }
+      : {
+          label: "Create custom exercise",
+          onPress: () => createCustomExercise(debouncedQuery),
+        },
+  );
+
+  const renderBody = () => {
+    if (isLoading) return <LoadingState className="mt-4" />;
+    if (isUnavailable) {
+      return (
+        // The app is offline-first: everything except search keeps working,
+        // so point at what does rather than only offering a retry.
+        <ErrorState
+          className="mt-4"
+          title="Search needs a connection"
+          message="Your saved exercises, templates and history all work offline."
+          onRetry={refetch}
+          actions={[
+            {
+              label: "Saved exercises",
+              onPress: () => router.push("/saved" as Href),
+            },
+            {
+              label: "Create custom exercise",
+              onPress: () => createCustomExercise(""),
+            },
+          ]}
+        />
+      );
+    }
+    if (isError) {
+      return (
+        <ErrorState
+          className="mt-4"
+          title="Couldn't load exercises"
+          message="The exercise service returned an error."
+          onRetry={refetch}
+        />
+      );
+    }
+    if (items.length === 0) {
+      // Empty results from the previous search say nothing about this one.
+      return isPlaceholderData ? (
+        <LoadingState className="mt-4" />
+      ) : (
+        <EmptyState
+          className="mt-4"
+          message={emptyState.message}
+          actions={emptyActions}
+        />
+      );
+    }
+
+    return (
+      <View
+        className="-mx-4 mt-4 flex-1"
+        // Old results stay up while a new search loads; dim them so they
+        // don't read as the answer.
+        style={{ opacity: isPlaceholderData ? 0.5 : 1 }}
+      >
+        <FlashList
+          data={items}
+          keyExtractor={(exercise) => String(exercise.wgerExerciseId)}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onEndReached={fetchNextPage}
+          onEndReachedThreshold={0.5}
+          contentContainerStyle={{ paddingBottom: 16 }}
+          ListHeaderComponent={
+            <View className="px-4 pb-2">
+              <Text variant="sectionLabel">{`${total} RESULTS`}</Text>
+            </View>
+          }
+          renderItem={({ item: exercise }) => (
+            <ExerciseRow
+              name={exercise.name}
+              category={exercise.category}
+              imageUrl={exercise.imageUrl}
+              isFavorite={exercise.isFavorite}
+              onPress={() =>
+                router.push({
+                  pathname: "/exercise/[exerciseId]",
+                  params: {
+                    exerciseId: String(exercise.wgerExerciseId),
+                    source: "wger",
+                  },
+                })
+              }
+              onToggleFavorite={() =>
+                setFavorite(exercise, !exercise.isFavorite)
+              }
+            />
+          )}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <LoadingState className="mt-2" label="Loading more" />
+            ) : isNextPageError ? (
+              <ErrorState
+                className="mt-2"
+                title="Couldn't load more exercises"
+                onRetry={fetchNextPage}
+              />
+            ) : hasNextPage ? (
+              <View className="mt-4 px-4">
+                <Button variant="outline" onPress={fetchNextPage}>
+                  <Text>Load more</Text>
+                </Button>
+              </View>
+            ) : null
+          }
+        />
+      </View>
+    );
+  };
 
   return (
-    <CustomScreen scroll>
+    <CustomScreen>
       <View className="h-9 flex-row items-center justify-between">
         <Text variant="screenTitle">Exercises</Text>
         <Text variant="microLabel">WGER</Text>
@@ -161,17 +243,17 @@ export default function SearchScreen() {
         <Icon as={Search} className="text-text-4 size-[18px]" />
         <Input
           className="h-12 flex-1 border-0 bg-transparent px-0"
-          value={query}
-          onChangeText={onChangeQuery}
+          value={search.query}
+          onChangeText={(query) => dispatch({ type: "setQuery", query })}
           placeholder="Search exercises"
         />
-        {query ? (
+        {search.query ? (
           <Button
             variant="ghost"
             size="icon"
             className="-mr-2 size-11"
             accessibilityLabel="Clear search"
-            onPress={() => onChangeQuery("")}
+            onPress={() => dispatch({ type: "setQuery", query: "" })}
           >
             <View className="bg-border-strong size-5 items-center justify-center rounded-full">
               <Icon as={X} className="text-text-2 size-3" />
@@ -195,6 +277,7 @@ export default function SearchScreen() {
           <Pressable
             key={chip.key}
             role="button"
+            accessibilityLabel={`Remove filter ${chip.label}`}
             onPress={chip.onRemove}
             className="bg-primary h-11 flex-row items-center gap-1.5 rounded-full pr-3 pl-4"
           >
@@ -205,7 +288,7 @@ export default function SearchScreen() {
           </Pressable>
         ))}
 
-        {activeFilterCount > 1 ? (
+        {filterCount > 1 ? (
           <Button
             variant="ghost"
             className="h-11 rounded-full px-4"
@@ -216,152 +299,25 @@ export default function SearchScreen() {
         ) : null}
       </View>
 
-      {isLoading ? <LoadingState className="mt-4" /> : null}
-
-      {isUnavailable ? (
-        // The app is offline-first: everything except search keeps working,
-        // so point at what does rather than only offering a retry.
-        <ErrorState
-          className="mt-4"
-          title="Search needs a connection"
-          message="Your saved exercises, templates and history all work offline."
-          onRetry={() => void refetch()}
-          actions={[
-            { label: "Saved exercises", onPress: () => router.push("/saved" as Href) },
-            { label: "Create custom exercise", onPress: () => router.push("/exercise/new") },
-          ]}
-        />
-      ) : isError ? (
-        <ErrorState
-          className="mt-4"
-          title="Couldn't load exercises"
-          message="The exercise service returned an error."
-          onRetry={() => void refetch()}
-        />
-      ) : null}
-
-      {!isLoading && !isError && items.length === 0 ? (
-        <EmptyState
-          className="mt-4"
-          message={
-            debouncedQuery
-              ? "No exercises found. Try another keyword."
-              : "Type an exercise name to start searching."
-          }
-          actions={
-            debouncedQuery
-              ? [
-                  {
-                    label: "Create custom exercise",
-                    onPress: () =>
-                      router.push({
-                        pathname: "/exercise/new",
-                        params: { initialName: debouncedQuery },
-                      }),
-                  },
-                ]
-              : []
-          }
-        />
-      ) : null}
-
-      <View className="mt-4 gap-2">
-        {!isLoading && !isError && items.length > 0 ? (
-          <View className="flex-row items-center justify-between">
-            <Text variant="sectionLabel">{`${total} RESULTS`}</Text>
-            <Text variant="microLabel">{`PAGE ${page} / ${totalPages}`}</Text>
-          </View>
-        ) : null}
-        <FlashList
-          className="-mx-4"
-          data={items}
-          keyExtractor={(exercise) => String(exercise.wgerExerciseId)}
-          contentContainerStyle={{ paddingBottom: 8 }}
-          renderItem={({ item: exercise }) => (
-            <ExerciseRow
-              name={exercise.name}
-              category={exercise.category}
-              imageUrl={exercise.imageUrl}
-              isFavorite={exercise.isFavorite}
-              onPress={() =>
-                router.push({
-                  pathname: "/exercise/[exerciseId]",
-                  params: {
-                    exerciseId: String(exercise.wgerExerciseId),
-                    source: "wger",
-                  },
-                })
-              }
-              onToggleFavorite={() => {
-                void onToggleFavorite(exercise);
-              }}
-            />
-          )}
-          ListFooterComponent={
-            pendingPage !== null && isFetching && !isLoading ? (
-              <LoadingState className="mt-2" label="Loading page" />
-            ) : !isLoading && !isError && items.length > 0 ? (
-              <View className="mt-4 flex-row gap-2 px-4">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  disabled={!previousPage}
-                  onPress={() => {
-                    if (!previousPage) return;
-                    setPendingPage(previousPage);
-                    setPage(previousPage);
-                  }}
-                >
-                  <Text>Previous</Text>
-                </Button>
-
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  disabled={!nextPage}
-                  onPress={() => {
-                    if (!nextPage) return;
-                    setPendingPage(nextPage);
-                    setPage(nextPage);
-                  }}
-                >
-                  <Text>Next</Text>
-                </Button>
-              </View>
-            ) : null
-          }
-        />
-      </View>
+      {renderBody()}
 
       <ExerciseFilterModal
         visible={filterModalVisible}
         onClose={() => setFilterModalVisible(false)}
-        categoryOptions={categoryOptions}
-        equipmentOptions={equipmentOptions}
-        muscleOptions={muscleOptions}
-        selectedCategoryIds={selectedCategoryIds}
-        selectedEquipmentIds={selectedEquipmentIds}
-        selectedMuscleIds={selectedMuscleIds}
+        categoryOptions={CATEGORY_OPTIONS}
+        equipmentOptions={EQUIPMENT_OPTIONS}
+        muscleOptions={MUSCLE_OPTIONS}
+        selectedCategoryIds={search.categoryIds}
+        selectedEquipmentIds={search.equipmentIds}
+        selectedMuscleIds={search.muscleIds}
         onToggleCategory={(id) =>
-          setSelectedCategoryIds((prev) =>
-            prev.includes(id)
-              ? prev.filter((item) => item !== id)
-              : [...prev, id],
-          )
+          dispatch({ type: "toggleFilter", filter: "categoryIds", id })
         }
         onToggleEquipment={(id) =>
-          setSelectedEquipmentIds((prev) =>
-            prev.includes(id)
-              ? prev.filter((item) => item !== id)
-              : [...prev, id],
-          )
+          dispatch({ type: "toggleFilter", filter: "equipmentIds", id })
         }
         onToggleMuscle={(id) =>
-          setSelectedMuscleIds((prev) =>
-            prev.includes(id)
-              ? prev.filter((item) => item !== id)
-              : [...prev, id],
-          )
+          dispatch({ type: "toggleFilter", filter: "muscleIds", id })
         }
         onClearAll={clearFilters}
       />

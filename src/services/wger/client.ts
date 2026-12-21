@@ -10,7 +10,8 @@ import type {
 } from "@/services/wger/types";
 
 const WGER_BASE_URL = "https://wger.de/api/v2";
-const DEFAULT_LIMIT = 20;
+/** Results per search page. */
+export const EXERCISE_PAGE_SIZE = 20;
 /** Without this a stalled connection never settles and screens sit on their
  *  loading state forever; the error paths already handle a rejection. */
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -41,19 +42,83 @@ export class WgerOfflineError extends WgerUnavailableError {
   }
 }
 
+export type WgerRequestOptions = {
+  /** Cancels the request, e.g. TanStack Query's signal when the key changes. */
+  signal?: AbortSignal;
+};
+
+/**
+ * How each list filter goes on the wire. WGER's filters don't share one
+ * format (verified against the live `/exerciseinfo/` endpoint):
+ * - `category__in` takes ONE comma-separated value; repeated keys apply only
+ *   the last one.
+ * - muscles and equipment are many-to-many filters on the plain key, repeated
+ *   per value; `muscles__in` / `equipment__in` answer HTTP 400.
+ */
+type ListFilterFormat = { key: string; style: "comma" | "repeat" };
+
+const LIST_FILTERS = {
+  categoryIds: { key: "category__in", style: "comma" },
+  muscleIds: { key: "muscles", style: "repeat" },
+  equipmentIds: { key: "equipment", style: "repeat" },
+} as const satisfies Record<
+  keyof Pick<
+    WgerExerciseSearchRequest,
+    "categoryIds" | "muscleIds" | "equipmentIds"
+  >,
+  ListFilterFormat
+>;
+
 function toOffset(page: number, limit: number): number {
   return Math.max(0, (page - 1) * limit);
 }
 
-function appendList(params: URLSearchParams, key: string, values?: number[]) {
-  values?.forEach((value) => {
-    params.append(key, String(value));
+function appendList(
+  params: URLSearchParams,
+  format: ListFilterFormat,
+  values?: number[],
+) {
+  if (!values || values.length === 0) return;
+  if (format.style === "comma") {
+    params.append(format.key, values.join(","));
+    return;
+  }
+  values.forEach((value) => {
+    params.append(format.key, String(value));
   });
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
+/** The query string of an exercise search - pure, so it is unit-tested. */
+export function buildExerciseSearchParams(
+  request: WgerExerciseSearchRequest,
+): URLSearchParams {
+  const page = request.page && request.page > 0 ? request.page : 1;
+  const limit =
+    request.limit && request.limit > 0 ? request.limit : EXERCISE_PAGE_SIZE;
+
+  const params = new URLSearchParams({
+    offset: String(toOffset(page, limit)),
+    limit: String(limit),
+    language__code: "en",
+  });
+
+  if (request.query?.trim()) params.set("name__search", request.query.trim());
+  appendList(params, LIST_FILTERS.categoryIds, request.categoryIds);
+  appendList(params, LIST_FILTERS.equipmentIds, request.equipmentIds);
+  appendList(params, LIST_FILTERS.muscleIds, request.muscleIds);
+  return params;
+}
+
+async function fetchJson<T>(
+  url: string,
+  options: WgerRequestOptions = {},
+): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const { signal } = options;
+  const onCallerAbort = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  signal?.addEventListener("abort", onCallerAbort);
 
   try {
     const response = await fetch(url, {
@@ -68,6 +133,9 @@ async function fetchJson<T>(url: string): Promise<T> {
 
     return (await response.json()) as T;
   } catch (error) {
+    // The caller gave up on this request; nobody reads the outcome, and it
+    // is not a timeout.
+    if (signal?.aborted) throw error;
     if (error instanceof Error && error.name === "AbortError") {
       throw new WgerTimeoutError();
     }
@@ -80,34 +148,28 @@ async function fetchJson<T>(url: string): Promise<T> {
     throw error;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", onCallerAbort);
   }
 }
 
 export async function searchWgerExercises(
   request: WgerExerciseSearchRequest,
+  options?: WgerRequestOptions,
 ): Promise<ExerciseSearchPage> {
-  const page = request.page && request.page > 0 ? request.page : 1;
-  const limit =
-    request.limit && request.limit > 0 ? request.limit : DEFAULT_LIMIT;
-
-  const params = new URLSearchParams({
-    offset: String(toOffset(page, limit)),
-    limit: String(limit),
-    language__code: "en",
-  });
-
-  if (request.query?.trim()) params.set("name__search", request.query.trim());
-  appendList(params, "category__in", request.categoryIds);
-  appendList(params, "equipment__in", request.equipmentIds);
-  appendList(params, "muscles__in", request.muscleIds);
-
+  const params = buildExerciseSearchParams(request);
   const url = `${WGER_BASE_URL}/exerciseinfo/?${params.toString()}`;
-  const response = await fetchJson<WgerApiListResponse<WgerExerciseInfo>>(url);
+  const response = await fetchJson<WgerApiListResponse<WgerExerciseInfo>>(
+    url,
+    options,
+  );
   return mapWgerSearchResponse(response);
 }
 
-export async function getWgerExerciseById(exerciseId: number) {
+export async function getWgerExerciseById(
+  exerciseId: number,
+  options?: WgerRequestOptions,
+) {
   const url = `${WGER_BASE_URL}/exerciseinfo/${exerciseId}/`;
-  const response = await fetchJson<WgerExerciseInfo>(url);
+  const response = await fetchJson<WgerExerciseInfo>(url, options);
   return mapWgerExerciseToSearchResult(response);
 }

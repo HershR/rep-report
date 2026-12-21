@@ -1,7 +1,7 @@
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
-import { differenceInYears, format } from "date-fns";
+import { format } from "date-fns";
 import { useRouter, type Href } from "expo-router";
 import { Pencil, Ruler, Settings, Weight } from "lucide-react-native";
 import { useState } from "react";
@@ -24,7 +24,13 @@ import { Text } from "@/components/ui/text";
 import { useMeasurements } from "@/features/measurements/hooks/useMeasurements";
 import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
 import { useProfile } from "@/features/profile/hooks/useProfile";
+import {
+  ageOn,
+  formatDateOfBirth,
+  parseDateOfBirth,
+} from "@/features/profile/utils/dateOfBirth";
 import { useWorkoutActivity } from "@/features/workouts/hooks/useWorkoutActivity";
+import { useToday } from "@/hooks/useToday";
 import { toDisplayHeightCm, toDisplayWeight, weightToText } from "@/lib/units";
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -51,6 +57,7 @@ export default function ProfileScreen() {
     useMeasurements("weight");
   const { latest: latestHeight } = useMeasurements("height");
   const { dailyTotals } = useWorkoutActivity();
+  const today = useToday();
 
   const [editOpen, setEditOpen] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -59,7 +66,7 @@ export default function ProfileScreen() {
 
   const openEdit = () => {
     setDisplayName(profile?.displayName ?? "");
-    setDateOfBirth(profile?.dateOfBirth ? new Date(profile.dateOfBirth) : null);
+    setDateOfBirth(parseDateOfBirth(profile?.dateOfBirth));
     setShowDobPicker(false);
     setEditOpen(true);
   };
@@ -78,17 +85,18 @@ export default function ProfileScreen() {
     if (!displayName.trim()) return;
     await saveProfile({
       displayName: displayName.trim(),
-      dateOfBirth: dateOfBirth ? dateOfBirth.toISOString() : null,
+      dateOfBirth: dateOfBirth ? formatDateOfBirth(dateOfBirth) : null,
     });
     setEditOpen(false);
   };
 
-  const initials = (profile?.displayName ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "—";
+  const initials =
+    (profile?.displayName ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .join("") || "—";
 
   const sessionTotal = dailyTotals.reduce(
     (total, day) => total + day.sessionCount,
@@ -106,9 +114,8 @@ export default function ProfileScreen() {
         .join(" · ")
     : "SET UP YOUR PROFILE";
 
-  const ageText = profile?.dateOfBirth
-    ? String(differenceInYears(new Date(), new Date(profile.dateOfBirth)))
-    : "—";
+  const storedDob = parseDateOfBirth(profile?.dateOfBirth);
+  const ageText = storedDob ? String(ageOn(storedDob, today)) : "—";
 
   const weightText = latestWeight
     ? `${weightToText(latestWeight.value, weightUnit)} ${weightUnit}`

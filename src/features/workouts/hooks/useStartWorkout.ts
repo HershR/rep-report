@@ -5,7 +5,20 @@ import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
 
 export type StartWorkoutChoice =
   | { kind: "empty" }
-  | { kind: "template"; templateId: string; name: string };
+  | { kind: "template"; templateId: string; name: string }
+  /** A new workout pre-filled from a finished one. */
+  | { kind: "repeat"; sessionId: string };
+
+function paramsFor(choice: StartWorkoutChoice): Record<string, string> {
+  switch (choice.kind) {
+    case "empty":
+      return { name: "Workout" };
+    case "template":
+      return { templateId: choice.templateId, name: choice.name };
+    case "repeat":
+      return { repeatSessionId: choice.sessionId };
+  }
+}
 
 /**
  * Starts a workout from anywhere in the app. Only one workout can run (the
@@ -29,12 +42,6 @@ export function useStartWorkout(): (choice: StartWorkoutChoice) => void {
       return;
     }
 
-    router.push({
-      pathname: "/workout/active",
-      params:
-        choice.kind === "empty"
-          ? { name: "Workout" }
-          : { templateId: choice.templateId, name: choice.name },
-    });
+    router.push({ pathname: "/workout/active", params: paramsFor(choice) });
   };
 }

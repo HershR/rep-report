@@ -1,95 +1,122 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
-import type { ExerciseFilters } from "@/features/exercises/types";
-import { getFavoriteExercises } from "@/features/exercises/repositories/exerciseRepository";
-import { searchWgerExercises, WgerUnavailableError } from "@/services/wger/client";
+import { useFavoriteWgerIds } from "@/features/exercises/hooks/useFavoriteExercises";
+import {
+  mergeSearchPages,
+  type ExerciseSearchState,
+} from "@/features/exercises/searchFilters";
+import type { ExerciseSearchResult } from "@/features/exercises/types";
+import {
+  EXERCISE_PAGE_SIZE,
+  searchWgerExercises,
+  WgerUnavailableError,
+} from "@/services/wger/client";
+
+const QUERY_DEBOUNCE_MS = 300;
+const NO_FAVORITES: ReadonlySet<number> = new Set();
 
 type UseExerciseSearchResult = {
+  /** The query the shown results are for (the typed one, debounced). */
   debouncedQuery: string;
-  items: Awaited<ReturnType<typeof searchWgerExercises>>["items"];
+  items: ExerciseSearchResult[];
   total: number;
-  nextPage: number | null;
-  previousPage: number | null;
+  /** Nothing to show yet: the first page of the first search is loading. */
   isLoading: boolean;
-  isFetching: boolean;
+  /** The shown results belong to the previous search while a new one loads. */
+  isPlaceholderData: boolean;
+  isFetchingNextPage: boolean;
+  hasNextPage: boolean;
+  fetchNextPage: () => void;
+  /** The search itself failed, so there are no results to show. */
   isError: boolean;
+  /** Loading another page failed; the pages already loaded stay. */
+  isNextPageError: boolean;
   /** WGER couldn't be reached (offline or timed out), as opposed to a bad response. */
   isUnavailable: boolean;
   error: Error | null;
   refetch: () => void;
 };
 
-export function useExerciseSearch(filters: ExerciseFilters): UseExerciseSearchResult {
-  const [debouncedQuery, setDebouncedQuery] = useState(filters.query?.trim() ?? "");
+function sortedIds(ids: number[]): number[] {
+  return [...ids].sort((a, b) => a - b);
+}
+
+/**
+ * WGER search as an infinite list. The query key is the debounced query plus
+ * the filters, so changing any of them starts again from page 1. The search is
+ * purely remote; saved state comes from the local favorites query and is merged
+ * in here, so toggling a bookmark never refetches WGER.
+ */
+export function useExerciseSearch(
+  filters: ExerciseSearchState,
+): UseExerciseSearchResult {
+  const trimmedQuery = filters.query.trim();
+  const [debouncedQuery, setDebouncedQuery] = useState(trimmedQuery);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(filters.query?.trim() ?? "");
-    }, 300);
-
+      setDebouncedQuery(trimmedQuery);
+    }, QUERY_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [filters.query]);
+  }, [trimmedQuery]);
 
-  const query = useQuery({
+  const categoryIds = sortedIds(filters.categoryIds);
+  const equipmentIds = sortedIds(filters.equipmentIds);
+  const muscleIds = sortedIds(filters.muscleIds);
+
+  const query = useInfiniteQuery({
     queryKey: [
       "exercise-search",
       debouncedQuery,
-      filters.page ?? 1,
-      filters.limit ?? 20,
-      filters.categoryIds ?? [],
-      filters.equipmentIds ?? [],
-      filters.muscleIds ?? [],
+      categoryIds,
+      equipmentIds,
+      muscleIds,
     ],
-    queryFn: async () => {
-      const [remote, favorites] = await Promise.all([
-        searchWgerExercises({
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      searchWgerExercises(
+        {
           query: debouncedQuery,
-          page: filters.page ?? 1,
-          limit: filters.limit ?? 20,
-          categoryIds: filters.categoryIds,
-          equipmentIds: filters.equipmentIds,
-          muscleIds: filters.muscleIds,
-        }),
-        getFavoriteExercises(),
-      ]);
-
-      const favoriteIds = new Set(
-        favorites.map((item) => item.wgerExerciseId).filter((item): item is number => item !== null),
-      );
-
-      return {
-        ...remote,
-        items: remote.items.map((item) => ({
-          ...item,
-          isFavorite: favoriteIds.has(item.wgerExerciseId),
-        })),
-      };
-    },
+          page: pageParam,
+          limit: EXERCISE_PAGE_SIZE,
+          categoryIds,
+          equipmentIds,
+          muscleIds,
+        },
+        { signal },
+      ),
+    getNextPageParam: (lastPage) => lastPage.nextPage ?? undefined,
+    // Keep the old results on screen while a new search loads, rather than
+    // flashing a spinner on every keystroke or filter tap.
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
 
-  const data = useMemo(
-    () =>
-      query.data ?? {
-        items: [],
-        total: 0,
-        nextPage: null,
-        previousPage: null,
-      },
-    [query.data],
+  const favoriteWgerIds = useFavoriteWgerIds() ?? NO_FAVORITES;
+  const pages = query.data?.pages;
+  const items = useMemo(
+    () => mergeSearchPages(pages ?? [], favoriteWgerIds),
+    [pages, favoriteWgerIds],
   );
 
   return {
     debouncedQuery,
-    items: data.items,
-    total: data.total,
-    nextPage: data.nextPage,
-    previousPage: data.previousPage,
-    isLoading: query.isLoading,
-    isFetching: query.isFetching,
-    isError: query.isError,
-    isUnavailable: query.error instanceof WgerUnavailableError,
+    items,
+    total: pages?.[0]?.total ?? 0,
+    isLoading: query.isPending,
+    isPlaceholderData: query.isPlaceholderData,
+    isFetchingNextPage: query.isFetchingNextPage,
+    hasNextPage: query.hasNextPage,
+    fetchNextPage: () => {
+      if (query.hasNextPage && !query.isFetching) void query.fetchNextPage();
+    },
+    // A failed background refetch or next page keeps the results already
+    // shown; only a search with nothing to show is an error state.
+    isError: query.isLoadingError,
+    isNextPageError: query.isFetchNextPageError,
+    isUnavailable:
+      query.isLoadingError && query.error instanceof WgerUnavailableError,
     error: query.error ?? null,
     refetch: () => {
       void query.refetch();
