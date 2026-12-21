@@ -11,11 +11,10 @@ import {
 import type { ExercisePersonalRecordsSummary } from "@/features/personal-records/types";
 
 /**
- * The Records list used to load every finished set ever logged into JS and run
- * `computeRecords` over all of them, on every Progress visit. Instead SQL keeps
- * only the sets that could hold a record, and `computeRecords` - still the one
- * place the rules live - decides among those. A set that can't win is dropped;
- * one that might is kept, so the rules see every contender.
+ * SQL keeps only the sets that could hold a record, so the Records list never
+ * loads every set ever logged into JS. `computeRecords` - still the one place
+ * the rules live - decides among those. A set that can't win is dropped; one
+ * that might is kept, so the rules see every contender.
  *
  * Per exercise, a set is kept if it is:
  * - the heaviest weighted set for its rep count. Set volume (weight × reps)

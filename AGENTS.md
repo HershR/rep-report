@@ -107,6 +107,7 @@ Cloud sync, user accounts, social features, subscriptions, AI coaching, nutritio
 - Function components only; prefer small components + custom hooks over large screens or deep prop chains.
 - Prefer built-in Expo/RN solutions over new dependencies; don't add a library casually (see the peer-dependency gotcha above for why this matters concretely here).
 - `FlashList` (not `FlatList`) for any sizable list — see `saved.tsx`'s discriminated-union-rows + `getItemType` pattern for a mixed-content-type list.
+- Comments explain why the code is the way it is (an invariant, a platform quirk, a non-obvious decision), in the present tense. Don't narrate what the code plainly does, and keep the story of a fix ("this used to…", "before the fix…") in the commit message, not the code. Old data the code must still handle is a reason, so say so ("older rows hold…").
 
 ## agent-device
 

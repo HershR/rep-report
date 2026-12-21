@@ -113,8 +113,8 @@ function isTransientHttpError(error: Error): error is WgerHttpError {
  * (5xx) or rate limiting (429), up to three retries - and a 429 only when its
  * Retry-After is a wait worth sitting through. Any other 4xx and a body the
  * app can't read fail the same way again. Unreachable (offline or timed out)
- * isn't retried either: the retry fails the same way, only later - offline
- * used to mean ~7s of spinner before any message.
+ * isn't retried either: the retry fails the same way, only later, after
+ * seconds of spinner with no message.
  */
 export function shouldRetryWgerRequest(
   failureCount: number,

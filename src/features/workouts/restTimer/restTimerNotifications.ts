@@ -9,8 +9,8 @@ import { Platform } from "react-native";
  *
  * There is only ever one rest, so the alert always uses the same identifier:
  * scheduling again replaces it and cancelling works even after the app was
- * killed and relaunched (an id held in memory used to be lost, and the old
- * alert fired on top of the next rest's).
+ * killed and relaunched. An id held only in memory would be lost on relaunch,
+ * and the old alert would fire on top of the next rest's.
  *
  * Android 12+ timing: exact alarms need SCHEDULE_EXACT_ALARM (declared in
  * app.json). It is granted by default on Android 12-13; on 14+ it is off unless

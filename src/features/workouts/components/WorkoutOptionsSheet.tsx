@@ -35,8 +35,8 @@ export function WorkoutOptionsSheet({
     if (open) setNameDraft(name);
   }
 
-  // Committed on close as well as on submit: swiping the sheet away used to
-  // drop a rename that was never blurred.
+  // The name is committed however the sheet closes (its X, the backdrop or
+  // Android back), not only on submit.
   const close = () => onClose(nameDraft);
 
   return (

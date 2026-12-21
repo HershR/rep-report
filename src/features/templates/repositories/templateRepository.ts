@@ -18,8 +18,8 @@ import type {
 
 /**
  * Every template's exercises (with the exercise itself) and target sets, in
- * order, keyed by template id; or just one template's. Two queries whatever
- * the number of templates - the list used to cost four per template.
+ * order, keyed by template id; or just one template's. Two queries, however
+ * many templates there are.
  */
 async function loadTemplateExercises(
   templateId?: string,
