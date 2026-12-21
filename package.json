@@ -88,6 +88,7 @@
     "typescript": "~5.9.2"
   },
   "private": true,
+  "license": "MIT",
   "overrides": {
     "eslint-plugin-react-hooks": "$eslint-plugin-react-hooks"
   },

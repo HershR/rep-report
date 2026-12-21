@@ -108,3 +108,7 @@ Migrations go into `src/db/migrations/` and run automatically the next time the 
 ## Credits
 
 Exercise data and images come from [WGER](https://wger.de), an open source fitness database.
+
+## License
+
+The code is released under the [MIT License](LICENSE). Exercise data and images fetched from WGER are covered by WGER's own license, not this one.
