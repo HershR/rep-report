@@ -6,6 +6,7 @@ node_modules/
 # Expo
 .expo/
 dist/
+dist-ci/
 web-build/
 expo-env.d.ts
 
@@ -36,8 +37,17 @@ yarn-error.*
 *.tsbuildinfo
 
 app-example
-nativewind-env.d.ts
 
 .vscode/
 /android
 /.idea
+wger.yaml
+# --- Cursor Rules & Settings ---
+.cursor/
+!.cursor/rules/
+
+# --- Claude Code Configuration ---
+.claude/
+!.claude/settings.json
+/plans
+/docs

@@ -1,0 +1,151 @@
+{
+  "count": 29,
+  "next": "https://wger.de/api/v2/exerciseinfo/?language__code=en&limit=2&name__search=bench&offset=2",
+  "previous": null,
+  "results": [
+    {
+      "id": 73,
+      "uuid": "3717d144-7815-4a97-9a56-956fb889c996",
+      "created": "2023-08-06T10:17:17.422900+02:00",
+      "last_update": "2024-01-17T11:23:51.262565+01:00",
+      "last_update_global": "2026-11-28T00:09:37.577052+01:00",
+      "category": {
+        "id": 11,
+        "name": "Chest"
+      },
+      "muscles": [
+        {
+          "id": 4,
+          "name": "Pectoralis major",
+          "name_en": "Chest",
+          "is_front": true,
+          "image_url_main": "https://wger.de/static/images/muscles/main/muscle-4.c9fa9a228bc8.svg",
+          "image_url_secondary": "https://wger.de/static/images/muscles/secondary/muscle-4.955e74ea6083.svg"
+        }
+      ],
+      "muscles_secondary": [
+        {
+          "id": 2,
+          "name": "Anterior deltoid",
+          "name_en": "Shoulders",
+          "is_front": true,
+          "image_url_main": "https://wger.de/static/images/muscles/main/muscle-2.e1e1205a3202.svg",
+          "image_url_secondary": "https://wger.de/static/images/muscles/secondary/muscle-2.74ea636ad97b.svg"
+        },
+        {
+          "id": 5,
+          "name": "Triceps brachii",
+          "name_en": "Triceps",
+          "is_front": false,
+          "image_url_main": "https://wger.de/static/images/muscles/main/muscle-5.8a2b934b5486.svg",
+          "image_url_secondary": "https://wger.de/static/images/muscles/secondary/muscle-5.68eb84d675a5.svg"
+        }
+      ],
+      "equipment": [
+        {
+          "id": 1,
+          "name": "Barbell"
+        },
+        {
+          "id": 8,
+          "name": "Bench"
+        }
+      ],
+      "license": {
+        "id": 1,
+        "full_name": " Creative Commons Attribution Share Alike 3",
+        "short_name": "CC-BY-SA 3",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0/deed.en"
+      },
+      "license_author": "sistab2",
+      "images": [
+        {
+          "id": 68,
+          "uuid": "08517378-bc36-4f6b-9952-1f45a02d936e",
+          "exercise": 73,
+          "exercise_uuid": "3717d144-7815-4a97-9a56-956fb889c996",
+          "image": "https://wger.de/media/exercise-images/192/Bench-press-1.png",
+          "thumbnails": {
+            "small": "https://wger.de/media/exercise-images/192/Bench-press-1.png.200x200_q85.png",
+            "medium": "https://wger.de/media/exercise-images/192/Bench-press-1.png.400x400_q85.png"
+          },
+          "is_main": true,
+          "style": "1",
+          "license": 1,
+          "license_title": "",
+          "license_object_url": "",
+          "license_author": "Everkinetic",
+          "license_author_url": "",
+          "license_derivative_source_url": "",
+          "author_history": [],
+          "is_ai_generated": false
+        },
+        {
+          "id": 70,
+          "uuid": "41e5c58e-0325-4620-8d96-7372cc4dae8c",
+          "exercise": 73,
+          "exercise_uuid": "3717d144-7815-4a97-9a56-956fb889c996",
+          "image": "https://wger.de/media/exercise-images/192/Bench-press-2.png",
+          "thumbnails": {
+            "small": "https://wger.de/media/exercise-images/192/Bench-press-2.png.200x200_q85.png",
+            "medium": "https://wger.de/media/exercise-images/192/Bench-press-2.png.400x400_q85.png"
+          },
+          "is_main": false,
+          "style": "1",
+          "license": 1,
+          "license_title": "",
+          "license_object_url": "",
+          "license_author": "Everkinetic",
+          "license_author_url": "",
+          "license_derivative_source_url": "",
+          "author_history": [],
+          "is_ai_generated": false
+        }
+      ],
+      "translations": [
+        {
+          "id": 15,
+          "uuid": "198dcb2e-e35f-4b69-ae8b-e1124d438eae",
+          "name": "Bankdrücken LH",
+          "exercise": 73,
+          "description": "<p>Lege dich auf die Bank, die Stange direkt über die Augen, die Knie etwas angewinkelt und die Füße fest auf dem Boden. Greife die Stange breit und lasse sie l",
+          "description_source": "Lege dich auf die Bank, die Stange direkt über die Augen, die Knie etwas angewinkelt und die Füße fest auf dem Boden. Greife die Stange breit und lasse sie langsam und kontrolliert runter, dabei sollte die Stange kurz auf Brustwarzenhöhe den Körper berühren. Dann das Gewicht wieder hochdrücken bis die Arme durchgestreckt sind.\n\nBei hohem Gewicht, empfielt sich natürlich einen *Spotter* zu haben, der einen hilft falls man die Stange nicht alleine hochdrücken kann.\n\nMit der Breite des Griffs kann außerdem kontrolliert werden, welcher Bereich der Brust stärker belastet wird:\n\n* breiter Griff: äußere Brustmuskeln\n* enger Griff: innere Brustmuskeln und Trizeps",
+          "created": "2023-08-06T10:17:17.349574+02:00",
+          "language": 1,
+          "aliases": [],
+          "notes": [],
+          "license": 1,
+          "license_title": "",
+          "license_object_url": "",
+          "license_author": "sistab2",
+          "license_author_url": "",
+          "license_derivative_source_url": "",
+          "author_history": []
+        },
+        {
+          "id": 192,
+          "uuid": "5da6340b-22ec-4c1b-a443-eef2f59f92f0",
+          "name": "Bench Press",
+          "exercise": 73,
+          "description": "<p>Lay down on a bench, the bar should be directly above your eyes, the knees are somewhat angled and the feet are firmly on the floor. Concentrate, breath deep",
+          "description_source": "Lay down on a bench, the bar should be directly above your eyes, the knees are somewhat angled and the feet are firmly on the floor. Concentrate, breath deeply and grab the bar more than shoulder wide. Bring it slowly down till it briefly touches your chest at the height of your nipples. Push the bar up.\n\nIf you train with a high weight it is advisable to have a *spotter* that can help you up if you can't lift the weight on your own.\n\nWith the width of the grip you can also control which part of the chest is trained more:\n\n* wide grip: outer chest muscles\n* narrow grip: inner chest muscles and triceps",
+          "created": "2023-08-06T10:17:17.349574+02:00",
+          "language": 2,
+          "aliases": [],
+          "notes": [],
+          "license": 1,
+          "license_title": "",
+          "license_object_url": "",
+          "license_author": "sistab2",
+          "license_author_url": "",
+          "license_derivative_source_url": "",
+          "author_history": []
+        }
+      ],
+      "variation_group": "f45f135e-4cd3-4023-a82a-83fca2078656",
+      "videos": [],
+      "author_history": [],
+      "total_authors_history": []
+    }
+  ]
+}

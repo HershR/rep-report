@@ -1,13 +1,12 @@
-import React from "react";
-import SafeAreaWrapper from "../components/SafeAreaWrapper";
-import { OnboardingScreen } from "@/src/components/onboarding/OnboardingScreen";
+import { Redirect } from "expo-router";
 
-const Index = () => {
-  return (
-    <SafeAreaWrapper>
-      <OnboardingScreen />
-    </SafeAreaWrapper>
-  );
-};
+import { useProfile } from "@/features/profile/hooks/useProfile";
 
-export default Index;
+/**
+ * Entry route. The root layout has already run migrations and loaded the
+ * profile before mounting the navigator, so this only picks the first screen.
+ */
+export default function Index() {
+  const { profile } = useProfile();
+  return <Redirect href={profile ? "/(tabs)/home" : "/onboarding"} />;
+}
