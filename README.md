@@ -2,7 +2,7 @@
 
 # Rep Report
 
-A workout tracker for Android and iOS, built with Expo and React Native.
+A workout tracker for Android, built with Expo and React Native.
 
 I started this project to keep track of my own training and to quickly find what I need before the next workout: what I lifted last time, what I should try today, and whether I'm getting stronger. It's aimed at people who are new to lifting and want something simpler than the big tracking apps.
 
@@ -60,7 +60,7 @@ The code is organized by feature (`src/features/workouts`, `src/features/exercis
 
 ## Running it locally
 
-You'll need [Node.js](https://nodejs.org/) 22.13 or newer and either the Expo Go app ([App Store](https://apps.apple.com/app/expo-go/id982107779), [Google Play](https://play.google.com/store/apps/details?id=host.exp.exponent)) or an Android emulator / iOS simulator.
+You'll need [Node.js](https://nodejs.org/) 22.13 or newer and either the [Expo Go](https://play.google.com/store/apps/details?id=host.exp.exponent) app on an Android phone or an Android emulator.
 
 1. Clone the repo and install dependencies:
 
@@ -78,7 +78,7 @@ You'll need [Node.js](https://nodejs.org/) 22.13 or newer and either the Expo Go
    npx expo start
    ```
 
-3. Scan the QR code with Expo Go, or press `a` for the Android emulator or `i` for the iOS simulator.
+3. Scan the QR code with Expo Go, or press `a` to open it on the Android emulator.
 
 The web build doesn't work, because expo-sqlite has no web support. Use a phone or an emulator.
 
@@ -91,7 +91,7 @@ npm run lint         # eslint
 npm run format       # prettier
 ```
 
-`npm run android` and `npm run ios` do a full native build of a development client. You only need them when native dependencies change.
+`npm run android` does a full native build of a development client. You only need them when native dependencies change.
 
 ### Database changes
 
