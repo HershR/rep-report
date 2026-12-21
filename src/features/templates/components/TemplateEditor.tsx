@@ -19,6 +19,7 @@ import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import { AddExerciseSheet } from "@/features/exercises/components/AddExerciseSheet";
 import { TemplateExerciseBlock } from "@/features/templates/components/TemplateExerciseBlock";
+import { useTemplateWithSameName } from "@/features/templates/hooks/useWorkoutTemplates";
 import type {
   WorkoutTemplate,
   WorkoutTemplateDraft,
@@ -178,6 +179,9 @@ export function TemplateEditor({
     name: "exercises",
   });
 
+  const name = useWatch({ control, name: "name" });
+  const sameName = useTemplateWithSameName(name, initialTemplate?.id);
+
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -213,6 +217,11 @@ export function TemplateEditor({
             />
           )}
         />
+        {sameName ? (
+          <Text variant="body" className="text-text-2 text-sm">
+            You already have a template called {sameName.name}.
+          </Text>
+        ) : null}
       </View>
 
       <View className="gap-2">

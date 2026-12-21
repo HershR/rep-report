@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm";
+
 import type { TrackingType } from "@/db/schema";
 import { groupBy } from "@/db/utils";
 import { isDurationTracked } from "@/features/exercises/tracking";
@@ -38,7 +40,10 @@ import type { ExercisePersonalRecordsSummary } from "@/features/personal-records
 const HEAVIEST_MARGIN_KG = 1;
 const SESSION_VOLUME_TOLERANCE_KG = 1e-6;
 
-export const RECORD_CANDIDATES_SQL = `
+/** Where the one-exercise query narrows `qualifying` to its exercise. */
+const EXERCISE_FILTER = "/* exercise filter */";
+
+const RECORD_CANDIDATES_TEMPLATE = `
 WITH qualifying AS (
   SELECT
     wse.exercise_id AS exercise_id,
@@ -58,6 +63,7 @@ WITH qualifying AS (
     AND s.is_completed = 1
     AND s.set_type <> 'warmup'
     AND s.reps >= 1
+    ${EXERCISE_FILTER}
 ),
 measured AS (
   SELECT
@@ -109,6 +115,21 @@ ORDER BY
   r.set_order,
   r.set_id
 `;
+
+const [BEFORE_EXERCISE_FILTER, AFTER_EXERCISE_FILTER] =
+  RECORD_CANDIDATES_TEMPLATE.split(EXERCISE_FILTER);
+
+/** Every exercise's candidate sets, for the Records list. */
+export const RECORD_CANDIDATES_SQL =
+  BEFORE_EXERCISE_FILTER + AFTER_EXERCISE_FILTER;
+
+/**
+ * One exercise's candidate sets, for its screen and the live PR check: the
+ * same narrowing and order as the Records list, so both show the same records.
+ */
+export function recordCandidatesForExercise(exerciseId: string): SQL {
+  return sql`${sql.raw(BEFORE_EXERCISE_FILTER)}AND wse.exercise_id = ${exerciseId}${sql.raw(AFTER_EXERCISE_FILTER)}`;
+}
 
 /** One row of `RECORD_CANDIDATES_SQL`. */
 export type RecordCandidateRow = RecordSet & {
