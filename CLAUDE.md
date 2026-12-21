@@ -39,7 +39,7 @@ Be upfront that anything requiring an actual device — animation feel, haptics,
 
 **A hard-won gotcha on installing packages**: this project has a peer-dependency conflict between `sonner-native` (wants `react-native-worklets >= 0.6.1`) and the exact worklets version Expo Go's native binary actually ships for this SDK (`0.5.1`, pinned exactly, required by `react-native-reanimated`). Installs of _anything_ will trip this ERESOLVE error even when unrelated to worklets. Two consequences:
 
-- You'll need `--legacy-peer-deps` (e.g. `npx expo install <pkg> -- --legacy-peer-deps`) to get past it.
+- The repo's `.npmrc` sets `legacy-peer-deps=true`, so plain `npm ci`/`npm install`/`npx expo install` get past it (EAS Build runs a bare `npm ci` and fails without it). Keep that file.
 - `--legacy-peer-deps` disables npm's peer-dependency auto-install for the _whole_ tree, which can silently drop packages that were only ever present as an auto-installed peer (this happened to `react-native-svg`, an undeclared peer of `lucide-react-native`). After any install that needed `--legacy-peer-deps`, diff `package.json`/run `npm ls` for missing/invalid entries before moving on — don't just assume the tree is still intact.
 - Never bump `react-native-worklets` itself to satisfy a peer range — it must stay at the exact version Expo Go's native binary was built against, or the app crashes at runtime with a TurboModule argument-count mismatch. If a new package's peer range conflicts with it, bypass with `--legacy-peer-deps` instead of upgrading worklets.
 
