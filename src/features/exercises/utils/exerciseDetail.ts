@@ -1,3 +1,5 @@
+import type { CustomExerciseFormValues } from "@/features/exercises/components/CustomExerciseForm";
+import type { ExerciseUsage } from "@/features/exercises/repositories/exerciseRepository";
 import type {
   ExerciseDetail,
   RemoteExercise,
@@ -66,4 +68,58 @@ export function mostRecentAchievedAt(
     .map((entry) => entry.achievedAt);
   if (dates.length === 0) return null;
   return dates.sort().at(-1) ?? null;
+}
+
+/**
+ * The edit form's starting values for a custom exercise still in use, or null
+ * for anything that can't be edited (WGER exercises, archived ones).
+ */
+export function customExerciseFormValues(
+  exercise: ExerciseDetail,
+): CustomExerciseFormValues | null {
+  if (exercise.kind !== "local" || !isEditableCustomExercise(exercise)) {
+    return null;
+  }
+  return {
+    name: exercise.name,
+    description: exercise.description ?? "",
+    category: exercise.category ?? "",
+    equipment: exercise.equipment,
+    primaryMuscles: exercise.primaryMuscles,
+    secondaryMuscles: exercise.secondaryMuscles,
+    trackingType: exercise.trackingType,
+  };
+}
+
+/** A custom exercise the user can still edit or delete (not archived). */
+export function isEditableCustomExercise(
+  exercise: ExerciseDetail | null | undefined,
+): boolean {
+  return (
+    exercise?.kind === "local" &&
+    exercise.source === "custom" &&
+    exercise.archivedAt === null
+  );
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+/** What deleting does, from where the exercise is used. */
+export function describeExerciseDeletion(usage: ExerciseUsage | null): string {
+  if (!usage) return "Checking where it's used…";
+  const parts: string[] = [];
+  if (usage.workoutCount > 0) {
+    parts.push(
+      `It stays in the ${plural(usage.workoutCount, "workout")} that logged it, but leaves search, Saved and the exercise pickers.`,
+    );
+  }
+  if (usage.templateCount > 0) {
+    parts.push(
+      `It will be removed from ${plural(usage.templateCount, "template")}.`,
+    );
+  }
+  if (usage.workoutCount === 0) parts.push("This can't be undone.");
+  return parts.join(" ");
 }

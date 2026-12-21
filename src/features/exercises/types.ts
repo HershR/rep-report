@@ -40,6 +40,11 @@ export type Exercise = {
   source: ExerciseSource;
   trackingType: TrackingType;
   isFavorite: boolean;
+  /**
+   * When a deleted custom exercise was archived: it is kept only for the
+   * workouts that logged it. Null for every exercise still in use.
+   */
+  archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };

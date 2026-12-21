@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
-import { AddSavedExerciseSheet } from "@/features/templates/components/AddSavedExerciseSheet";
+import { AddExerciseSheet } from "@/features/exercises/components/AddExerciseSheet";
 import { TemplateExerciseBlock } from "@/features/templates/components/TemplateExerciseBlock";
 import type {
   WorkoutTemplate,
@@ -38,7 +38,6 @@ type TemplateEditorProps = {
    * with the template (id and updatedAt) to load a newer version.
    */
   initialTemplate?: WorkoutTemplate | null;
-  favorites: Exercise[];
   isSaving?: boolean;
   /** Must not reject: the screen catches a failed save and reports it. */
   onSave: (draft: WorkoutTemplateDraft) => Promise<void>;
@@ -154,7 +153,6 @@ function ExerciseField({
 
 export function TemplateEditor({
   initialTemplate,
-  favorites,
   isSaving = false,
   onSave,
   onDirtyChange,
@@ -273,9 +271,8 @@ export function TemplateEditor({
         <Text>Save template</Text>
       </Button>
 
-      <AddSavedExerciseSheet
+      <AddExerciseSheet
         visible={showAddExerciseSheet}
-        favorites={favorites}
         onClose={() => setShowAddExerciseSheet(false)}
         onAddExercise={onAddExercise}
       />

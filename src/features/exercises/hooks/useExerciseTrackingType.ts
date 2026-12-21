@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { TrackingType } from "@/db/schema";
-import { exerciseKeys } from "@/features/exercises/queryKeys";
+import { invalidateLocalExerciseQueries } from "@/features/exercises/hooks/exerciseCache";
 import { updateExercise } from "@/features/exercises/repositories/exerciseRepository";
 import type { ExerciseDetail } from "@/features/exercises/types";
 
@@ -20,10 +20,7 @@ export function useExerciseTrackingType() {
       id: string;
       trackingType: TrackingType;
     }) => updateExercise(id, { trackingType }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey[0] !== exerciseKeys.searches()[0],
-      }),
+    onSuccess: () => invalidateLocalExerciseQueries(queryClient),
   });
 
   return {

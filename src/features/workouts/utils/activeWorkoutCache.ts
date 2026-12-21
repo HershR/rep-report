@@ -2,6 +2,7 @@ import type {
   WorkoutSessionDetails,
   WorkoutSessionExerciseWithDetails,
   WorkoutSessionSet,
+  WorkoutSetInput,
 } from "@/features/workouts/types";
 
 /*
@@ -35,6 +36,36 @@ export function withSet(
     exercises: session.exercises.map((exercise) =>
       exercise.id === set.workoutSessionExerciseId
         ? { ...exercise, sets: upsertOrdered(exercise.sets, set) }
+        : exercise,
+    ),
+  };
+}
+
+/**
+ * A set's fields as a write is about to store them, applied before the write
+ * returns (an optimistic update): a tick or a value shows at once instead of
+ * after the round trip. `undefined` fields are left alone, as the write
+ * leaves them; the returned row replaces this when it lands.
+ */
+export function withSetValues(
+  session: WorkoutSessionDetails,
+  setId: string,
+  values: WorkoutSetInput,
+): WorkoutSessionDetails {
+  const defined = Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== undefined),
+  ) as Partial<WorkoutSessionSet>;
+  if (Object.keys(defined).length === 0) return session;
+  return {
+    ...session,
+    exercises: session.exercises.map((exercise) =>
+      exercise.sets.some((set) => set.id === setId)
+        ? {
+            ...exercise,
+            sets: exercise.sets.map((set) =>
+              set.id === setId ? { ...set, ...defined } : set,
+            ),
+          }
         : exercise,
     ),
   };

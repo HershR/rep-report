@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 import { toast } from "sonner-native";
 
 import type { WeightUnit } from "@/db/schema";
@@ -25,6 +26,11 @@ import {
   summarizeWorkoutSets,
   type WorkoutSetSummary,
 } from "@/features/workouts/setMetrics";
+import {
+  offersUndoForExercise,
+  offersUndoForSet,
+  withPendingValues,
+} from "@/features/workouts/utils/deleteUndo";
 import { SetUpdateQueue } from "@/features/workouts/utils/setUpdateQueue";
 import {
   finishCleanup,
@@ -33,6 +39,9 @@ import {
 
 /** Set-field edits wait this long for more typing before they are written. */
 export const SET_UPDATE_DEBOUNCE_MS = 400;
+
+/** How long a delete's undo toast stays up. */
+const UNDO_TOAST_MS = 5000;
 
 type ActiveWorkoutEditorOptions = {
   weightUnit: WeightUnit;
@@ -89,6 +98,8 @@ export function useActiveWorkoutEditor(
   const {
     updateSet,
     deleteSet,
+    restoreSet,
+    restoreExercise,
     addSetToWorkout,
     addExerciseToWorkout,
     removeExerciseFromWorkout,
@@ -121,6 +132,15 @@ export function useActiveWorkoutEditor(
 
   // Leaving the screen mid-edit still saves what was typed.
   useEffect(() => () => void queue.flush().catch(() => {}), [queue]);
+
+  // So does leaving the app: once in the background it may be killed before
+  // a debounce timer fires.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") void queue.flush().catch(() => {});
+    });
+    return () => subscription.remove();
+  }, [queue]);
 
   /**
    * Finishing and discarding both tear the session down for good, so a second
@@ -171,14 +191,33 @@ export function useActiveWorkoutEditor(
     },
     removeExercise: (workoutSessionExerciseId) => {
       if (!workout) return;
-      const removed = workout.exercises.find(
+      const workoutSessionId = workout.id;
+      const found = workout.exercises.find(
         (item) => item.id === workoutSessionExerciseId,
       );
-      queue.drop(removed?.sets.map((set) => set.id) ?? []);
-      removeExerciseFromWorkout({
-        workoutSessionId: workout.id,
-        workoutSessionExerciseId,
-      }).catch(ignore);
+      // Pending edits are dropped unwritten; the undo snapshot keeps them.
+      const removed = found && {
+        ...found,
+        sets: found.sets.map((set) =>
+          withPendingValues(set, queue.take(set.id)),
+        ),
+      };
+      removeExerciseFromWorkout({ workoutSessionId, workoutSessionExerciseId })
+        .then(() => {
+          if (!removed || !offersUndoForExercise(removed)) return;
+          toast(`Removed ${removed.exercise.name}`, {
+            duration: UNDO_TOAST_MS,
+            action: {
+              label: "Undo",
+              onClick: () => {
+                restoreExercise({ workoutSessionId, exercise: removed }).catch(
+                  ignore,
+                );
+              },
+            },
+          });
+        })
+        .catch(ignore);
     },
     addSet: (workoutSessionExerciseId) => {
       if (!workout) return;
@@ -202,8 +241,27 @@ export function useActiveWorkoutEditor(
     },
     deleteSet: (setId) => {
       if (!workout) return;
-      queue.drop([setId]);
-      deleteSet({ workoutSessionId: workout.id, setId }).catch(ignore);
+      const workoutSessionId = workout.id;
+      const found = workout.exercises
+        .flatMap((exercise) => exercise.sets)
+        .find((set) => set.id === setId);
+      // Pending edits are dropped unwritten; the undo snapshot keeps them.
+      const pending = queue.take(setId);
+      const deleted = found && withPendingValues(found, pending);
+      deleteSet({ workoutSessionId, setId })
+        .then(() => {
+          if (!deleted || !offersUndoForSet(deleted)) return;
+          toast("Set deleted", {
+            duration: UNDO_TOAST_MS,
+            action: {
+              label: "Undo",
+              onClick: () => {
+                restoreSet({ workoutSessionId, set: deleted }).catch(ignore);
+              },
+            },
+          });
+        })
+        .catch(ignore);
     },
   };
 

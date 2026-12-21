@@ -1,4 +1,4 @@
-import { Bookmark, ChevronLeft } from "lucide-react-native";
+import { Bookmark, ChevronLeft, Pencil } from "lucide-react-native";
 import { View } from "react-native";
 
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,15 @@ type ExerciseDetailHeaderProps = {
     disabled: boolean;
     onToggle: () => void;
   } | null;
+  /** Opens the edit form; only for a custom exercise still in use. */
+  onEdit?: () => void;
 };
 
-/** Back button and, for a WGER exercise, the save bookmark. */
+/** Back button and the save bookmark (WGER) or edit button (custom). */
 export function ExerciseDetailHeader({
   onBack,
   bookmark,
+  onEdit,
 }: ExerciseDetailHeaderProps) {
   return (
     <View className="-mx-2 -mt-1 flex-row items-center justify-between">
@@ -50,6 +53,16 @@ export function ExerciseDetailHeader({
             className={bookmark.isSaved ? "text-primary" : "text-text-3"}
             fill={bookmark.isSaved ? "currentColor" : "none"}
           />
+        </Button>
+      ) : onEdit ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 rounded-full"
+          accessibilityLabel="Edit exercise"
+          onPress={onEdit}
+        >
+          <Icon as={Pencil} className="text-text-3 size-5" />
         </Button>
       ) : null}
     </View>

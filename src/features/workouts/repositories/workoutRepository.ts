@@ -1034,6 +1034,106 @@ export async function deleteSet(
   if (!removed) throw notInActiveWorkout("That set");
 }
 
+function setRowValues(set: WorkoutSessionSet, updatedAt: string) {
+  return {
+    id: set.id,
+    workoutSessionExerciseId: set.workoutSessionExerciseId,
+    orderIndex: set.orderIndex,
+    reps: set.reps,
+    weight: set.weight,
+    durationSeconds: set.durationSeconds,
+    distance: set.distance,
+    isCompleted: set.isCompleted,
+    setType: set.setType,
+    createdAt: set.createdAt,
+    updatedAt,
+  };
+}
+
+/**
+ * Undoes `deleteSet`: puts the set back as it was - same id, place and values
+ * - if its exercise is still in the workout in progress.
+ */
+export async function restoreSet(
+  workoutSessionId: string,
+  set: WorkoutSessionSet,
+): Promise<WorkoutSessionSet> {
+  const timestamp = nowUtc();
+  // Synchronous on expo-sqlite - see insertActiveSession.
+  return db.transaction((tx) => {
+    const target = tx
+      .select({ id: workoutSessionExercises.id })
+      .from(workoutSessionExercises)
+      .innerJoin(
+        workoutSessions,
+        eq(workoutSessions.id, workoutSessionExercises.workoutSessionId),
+      )
+      .where(
+        and(
+          eq(workoutSessionExercises.id, set.workoutSessionExerciseId),
+          eq(workoutSessionExercises.workoutSessionId, workoutSessionId),
+          eq(workoutSessions.status, "active"),
+        ),
+      )
+      .get();
+    if (!target) throw notInActiveWorkout("That exercise");
+    return tx
+      .insert(workoutSets)
+      .values(setRowValues(set, timestamp))
+      .returning()
+      .get();
+  });
+}
+
+/**
+ * Undoes `removeExerciseFromWorkout`: puts the exercise back with its sets,
+ * same ids, place and values, if the workout is still in progress.
+ */
+export async function restoreWorkoutExercise(
+  workoutSessionId: string,
+  removed: WorkoutSessionExerciseWithDetails,
+): Promise<WorkoutSessionExerciseWithDetails> {
+  const timestamp = nowUtc();
+  // Synchronous on expo-sqlite - see insertActiveSession.
+  return db.transaction((tx) => {
+    const session = tx
+      .select({ id: workoutSessions.id })
+      .from(workoutSessions)
+      .where(
+        and(
+          eq(workoutSessions.id, workoutSessionId),
+          eq(workoutSessions.status, "active"),
+        ),
+      )
+      .get();
+    if (!session) throw notInActiveWorkout("That workout");
+
+    const row = tx
+      .insert(workoutSessionExercises)
+      .values({
+        id: removed.id,
+        workoutSessionId,
+        exerciseId: removed.exerciseId,
+        orderIndex: removed.orderIndex,
+        notes: removed.notes,
+        createdAt: removed.createdAt,
+        updatedAt: timestamp,
+      })
+      .returning()
+      .get();
+    const sets =
+      removed.sets.length > 0
+        ? tx
+            .insert(workoutSets)
+            .values(removed.sets.map((set) => setRowValues(set, timestamp)))
+            .returning()
+            .all()
+            .sort((a, b) => a.orderIndex - b.orderIndex)
+        : [];
+    return { ...row, exercise: removed.exercise, sets };
+  });
+}
+
 /**
  * Deletes a finished workout from history. The workout in progress is ended
  * through `cancelWorkout`/`finishWorkout` instead, so this skips it.

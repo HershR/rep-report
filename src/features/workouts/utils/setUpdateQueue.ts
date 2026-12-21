@@ -10,9 +10,9 @@ type Commit = (setId: string, values: SetValuesPatch) => Promise<unknown>;
  *
  * - edits to one set merge, and the newest field value wins
  * - `take` hands a set's pending edit to a write that is about to happen
- *   anyway (logging the set), so it lands in that one write
- * - `drop` forgets edits for sets that are being deleted, so a late write can't
- *   hit a row that no longer exists ("Workout set not found")
+ *   anyway (logging the set), so it lands in that one write; taking a set
+ *   that is being deleted also stops a late write from hitting a row that no
+ *   longer exists ("Workout set not found")
  * - `flush` writes everything now, and rejects if any write failed
  */
 export class SetUpdateQueue {
@@ -49,10 +49,6 @@ export class SetUpdateQueue {
     this.pending.delete(setId);
     this.clearTimer(setId);
     return values;
-  }
-
-  drop(setIds: Iterable<string>): void {
-    for (const setId of setIds) this.take(setId);
   }
 
   has(setId: string): boolean {

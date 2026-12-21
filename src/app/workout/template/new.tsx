@@ -3,7 +3,6 @@ import { useRouter } from "expo-router";
 
 import { CustomScreen, ScreenHeader } from "@/components/common";
 import { Text } from "@/components/ui/text";
-import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
 import { TemplateEditor } from "@/features/templates/components/TemplateEditor";
 import { DiscardChangesDialog } from "@/features/templates/components/DiscardChangesDialog";
 import { useUnsavedChangesGuard } from "@/features/templates/hooks/useUnsavedChangesGuard";
@@ -12,7 +11,6 @@ import type { WorkoutTemplateDraft } from "@/features/templates/types";
 
 export default function NewTemplateScreen() {
   const router = useRouter();
-  const { favorites } = useFavoriteExercises();
   const { saveWorkoutTemplate, isSaving } = useWorkoutTemplate();
   const [isDirty, setIsDirty] = useState(false);
   const guard = useUnsavedChangesGuard(isDirty);
@@ -48,7 +46,6 @@ export default function NewTemplateScreen() {
         Build template using saved exercises.
       </Text>
       <TemplateEditor
-        favorites={favorites}
         isSaving={isSaving}
         onSave={onSave}
         onDirtyChange={setIsDirty}

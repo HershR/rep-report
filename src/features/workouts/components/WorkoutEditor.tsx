@@ -6,9 +6,8 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
+import { AddExerciseSheet } from "@/features/exercises/components/AddExerciseSheet";
 import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
-import { AddSavedExerciseSheet } from "@/features/templates/components/AddSavedExerciseSheet";
 import { SetEntrySheet } from "@/features/workouts/components/SetEntrySheet";
 import { WorkoutExerciseBlock } from "@/features/workouts/components/WorkoutExerciseBlock";
 import type {
@@ -55,7 +54,6 @@ export function WorkoutEditor({
   footer,
 }: WorkoutEditorProps) {
   const { weightUnit, distanceUnit } = useAppSettings();
-  const { favorites } = useFavoriteExercises();
   const [showAddExercise, setShowAddExercise] = useState(false);
   const [entryTarget, setEntryTarget] = useState<SetEntryTarget | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(
@@ -165,9 +163,8 @@ export function WorkoutEditor({
         }}
       />
 
-      <AddSavedExerciseSheet
+      <AddExerciseSheet
         visible={showAddExercise}
-        favorites={favorites}
         onClose={() => setShowAddExercise(false)}
         onAddExercise={(exercise) => {
           setShowAddExercise(false);

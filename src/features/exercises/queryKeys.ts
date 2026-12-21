@@ -23,4 +23,7 @@ export const exerciseKeys = {
   favorites: () => ["favorite-exercises"] as const,
   favoriteList: () => ["favorite-exercises", "list"] as const,
   favoriteWgerIds: () => ["favorite-exercises", "wger-ids"] as const,
+  /** Every exercise the user saved, created or used (`listLibraryExercises`). */
+  library: () => ["exercise-library"] as const,
+  usage: (exerciseId: string) => ["exercise-usage", exerciseId] as const,
 };
