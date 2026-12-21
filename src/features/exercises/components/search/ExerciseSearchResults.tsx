@@ -207,6 +207,10 @@ export function ExerciseSearchResults({
         data={rows}
         keyExtractor={(row) => row.key}
         getItemType={(row) => row.kind}
+        // On by default in FlashList v2: when "Your exercises" rows appear
+        // above the WGER list, it would keep the WGER header in place and
+        // scroll the new section off the top. A new search starts at the top.
+        maintainVisibleContentPosition={{ disabled: true }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         onEndReached={status ? undefined : fetchNextPage}
