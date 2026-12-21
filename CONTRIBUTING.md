@@ -193,8 +193,9 @@ Also replace:
 
 ## Files for AI coding assistants
 
-Some files in the repo are written for AI coding tools rather than people. You can ignore them, or delete them in a fork:
+Some files in the repo are written for AI coding tools rather than people. If you don't use one, you can ignore them:
 
-- **[`CLAUDE.md`](CLAUDE.md)**: instructions for Claude Code. It's also the most detailed list of the codebase's rules, so it's worth skimming if ARCHITECTURE.md doesn't answer a question.
+- **[`AGENTS.md`](AGENTS.md)**: the instructions for AI coding agents. Codex, Cursor, Copilot and most other agents read this file. It's also the most detailed list of the codebase's rules, so it's worth skimming if ARCHITECTURE.md doesn't answer a question. When you change a rule, update AGENTS.md along with ARCHITECTURE.md or CONTRIBUTING.md.
+- **[`CLAUDE.md`](CLAUDE.md)**: Claude Code reads this file name, so it only imports AGENTS.md. Don't add rules to it.
 - **`.agents/` and `skills-lock.json`**: third-party agent skills, vendored for AI tools.
 - **[`DESIGN.MD`](DESIGN.MD)**: the original design brief the app was built from. It's partly out of date: the tabs, folders and "future goals" no longer match the app. Trust the code and ARCHITECTURE.md where they differ.

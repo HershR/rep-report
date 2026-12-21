@@ -27,7 +27,7 @@ jobs:
 
       # The lockfile was resolved with --legacy-peer-deps: sonner-native wants
       # react-native-worklets >= 0.6.1, but worklets must stay at the exact
-      # version Expo Go ships (see CLAUDE.md), so a plain `npm ci` fails with
+      # version Expo Go ships (see AGENTS.md), so a plain `npm ci` fails with
       # ERESOLVE.
       - name: Install
         run: npm ci --legacy-peer-deps

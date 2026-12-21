@@ -24,7 +24,7 @@ import { saveFavoriteExercise } from "@/features/exercises/repositories/exercise
  * history so the progress, records and history surfaces have something to show
  * on a fresh install.
  *
- * Two deliberate departures from the conventions in CLAUDE.md:
+ * Two deliberate departures from the conventions in AGENTS.md:
  *
  * 1. Sessions, sets, templates and measurements are written with raw drizzle
  *    rather than through the feature repositories. The repositories hardcode
