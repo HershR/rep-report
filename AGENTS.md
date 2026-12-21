@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file gives AI coding agents (Claude Code, Codex, Cursor, Copilot and others) the guidance they need to work in this repository. It is the one set of agent instructions: `CLAUDE.md` only imports it, so edit this file, not that one.
 
 ## What this is
 
