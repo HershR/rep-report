@@ -13,19 +13,26 @@ export class BackupFormatError extends Error {
  */
 export class RestoreRollbackError extends Error {
   constructor(cause: unknown) {
-    super("Restore failed, and some data on this device may be missing. Try restoring again.", {
-      cause,
-    });
+    super(
+      "Restore failed, and some data on this device may be missing. Try restoring again.",
+      {
+        cause,
+      },
+    );
     this.name = "RestoreRollbackError";
   }
 }
 
 export const NOT_A_BACKUP_MESSAGE = "That file isn't a Rep Report backup.";
-export const DAMAGED_BACKUP_MESSAGE = "This backup is damaged and can't be restored.";
+export const DAMAGED_BACKUP_MESSAGE =
+  "This backup is damaged and can't be restored.";
 
 /** The toast description for a failed restore. */
 export function restoreErrorDescription(error: unknown): string {
-  if (error instanceof BackupFormatError || error instanceof RestoreRollbackError) {
+  if (
+    error instanceof BackupFormatError ||
+    error instanceof RestoreRollbackError
+  ) {
     return error.message;
   }
   // Every other failure happens before the data is touched, or is rolled back.

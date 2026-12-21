@@ -15,8 +15,18 @@ import { THEME } from "@/lib/theme";
 
 type StateAction = { label: string; onPress: () => void };
 
-function StateFrame({ className, children }: { className?: string; children: ReactNode }) {
-  return <View className={cn("items-center gap-3 px-4 py-8", className)}>{children}</View>;
+function StateFrame({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View className={cn("items-center gap-3 px-4 py-8", className)}>
+      {children}
+    </View>
+  );
 }
 
 function Actions({ actions }: { actions: StateAction[] }) {
@@ -32,7 +42,13 @@ function Actions({ actions }: { actions: StateAction[] }) {
   );
 }
 
-export function LoadingState({ label, className }: { label?: string; className?: string }) {
+export function LoadingState({
+  label,
+  className,
+}: {
+  label?: string;
+  className?: string;
+}) {
   return (
     <StateFrame className={className}>
       <ActivityIndicator color={THEME.primary} />
@@ -74,7 +90,9 @@ export function ErrorState({
   actions?: StateAction[];
   className?: string;
 }) {
-  const allActions = onRetry ? [{ label: "Try again", onPress: onRetry }, ...actions] : actions;
+  const allActions = onRetry
+    ? [{ label: "Try again", onPress: onRetry }, ...actions]
+    : actions;
   return (
     <StateFrame className={className}>
       <Text variant="itemTitle" className="text-center">

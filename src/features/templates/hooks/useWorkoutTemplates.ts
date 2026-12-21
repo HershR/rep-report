@@ -7,6 +7,7 @@ import {
   getTemplateSummaries,
   getWorkoutTemplates,
 } from "@/features/templates/repositories/templateRepository";
+import { findSameName } from "@/lib/names";
 
 /** Deleting a template, without loading any list. */
 export function useDeleteWorkoutTemplate() {
@@ -56,4 +57,13 @@ export function useTemplateSummaries() {
     templates: summariesQuery.data ?? [],
     isLoading: summariesQuery.isLoading,
   };
+}
+
+/**
+ * The template already called `name`, other than `excludeId` (the one being
+ * edited), for a duplicate-name warning; null if there's none.
+ */
+export function useTemplateWithSameName(name: string, excludeId?: string) {
+  const { templates } = useTemplateSummaries();
+  return findSameName(name, templates, excludeId);
 }

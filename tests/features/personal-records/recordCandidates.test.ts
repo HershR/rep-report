@@ -9,7 +9,10 @@ import {
   summarizeRecordCandidates,
   type RecordCandidateRow,
 } from "@/features/personal-records/recordCandidates";
-import { getAllPersonalRecords } from "@/features/personal-records/repositories/personalRecordsRepository";
+import {
+  getAllPersonalRecords,
+  getExercisePersonalRecords,
+} from "@/features/personal-records/repositories/personalRecordsRepository";
 import type { ExercisePersonalRecordsSummary } from "@/features/personal-records/types";
 
 import type { TestDrizzle } from "../../helpers/expoDrizzle";
@@ -307,7 +310,7 @@ const STATUSES = [
 
 test.each(Array.from({ length: 30 }, (_, seed) => seed + 1))(
   "matches the rules over every set on random history (seed %i)",
-  (seed) => {
+  async (seed) => {
     const next = random(seed);
     const pick = <V>(values: readonly V[]): V =>
       values[Math.floor(next() * values.length)];
@@ -339,7 +342,26 @@ test.each(Array.from({ length: 30 }, (_, seed) => seed + 1))(
     addBlock(addSession(null, "active"), "a", 0, [{ weight: 500, reps: 5 }]);
 
     const rows = candidates();
-    expect(summarizeRecordCandidates(rows)).toEqual(referenceRecords());
+    const reference = referenceRecords();
+    expect(summarizeRecordCandidates(rows)).toEqual(reference);
     expect(rows.length).toBeLessThan(countQualifyingSets());
+
+    // One exercise's screen shows what the Records list does, in one query.
+    for (const exerciseId of allExercises) {
+      const before = statementCount();
+      const records = await getExercisePersonalRecords(exerciseId);
+      expect(statementCount() - before).toBe(1);
+      const expected = reference.find((r) => r.exerciseId === exerciseId);
+      if (expected) {
+        const {
+          exerciseName: _name,
+          exerciseCategory: _category,
+          ...rest
+        } = expected;
+        expect(records).toEqual(rest);
+      } else {
+        expect(records).toBeNull();
+      }
+    }
   },
 );

@@ -26,7 +26,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Toaster } from "sonner-native";
 
 import { initializeDatabase } from "@/db/init";
-import { createQueryClient, syncQueryFocusWithAppState } from "@/lib/queryClient";
+import {
+  createQueryClient,
+  syncQueryFocusWithAppState,
+} from "@/lib/queryClient";
 import { NAV_THEME, THEME } from "@/lib/theme";
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin";
 import { sqlite } from "@/db/client";
@@ -68,10 +71,21 @@ function ForceDarkScheme() {
  * one bad screen shows a recoverable message instead of a blank screen. It sits
  * outside every provider, so it uses only plain views.
  */
-export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+export function ErrorBoundary({
+  error,
+  retry,
+}: {
+  error: Error;
+  retry: () => Promise<void>;
+}) {
   return (
     <View
-      style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: THEME.background }}
+      style={{
+        flex: 1,
+        justifyContent: "center",
+        padding: 24,
+        backgroundColor: THEME.background,
+      }}
     >
       <ErrorState
         title="Something went wrong"
@@ -124,12 +138,27 @@ function useDatabase(): DatabaseState & { retry: () => void } {
   return { ...state, retry };
 }
 
-function LaunchError({ message, onRetry }: { message: string; onRetry: () => void }) {
+function LaunchError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
   return (
     <View
-      style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: THEME.background }}
+      style={{
+        flex: 1,
+        justifyContent: "center",
+        padding: 24,
+        backgroundColor: THEME.background,
+      }}
     >
-      <ErrorState title="Couldn't open your data" message={message} onRetry={onRetry} />
+      <ErrorState
+        title="Couldn't open your data"
+        message={message}
+        onRetry={onRetry}
+      />
     </View>
   );
 }
@@ -150,7 +179,8 @@ function AppNavigator({ onReady }: { onReady: () => void }) {
   const [knownHasProfile, setKnownHasProfile] = useState<boolean | null>(null);
   // Derived state, updated during render (React's documented pattern) rather
   // than in an effect, so the guard never lags a render behind.
-  if (current !== null && current !== knownHasProfile) setKnownHasProfile(current);
+  if (current !== null && current !== knownHasProfile)
+    setKnownHasProfile(current);
   const hasProfile = current ?? knownHasProfile;
   // Screens convert units on their first render; with settings still loading
   // they would use the fallback units. Only pending on first launch: a restore
@@ -181,7 +211,10 @@ function AppNavigator({ onReady }: { onReady: () => void }) {
       <Stack.Screen name="index" />
       <Stack.Protected guard={hasProfile}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="workout/active" options={{ presentation: "modal" }} />
+        <Stack.Screen
+          name="workout/active"
+          options={{ presentation: "modal" }}
+        />
         <Stack.Screen name="workout/[workoutId]" />
         <Stack.Screen name="workout/template/new" />
         <Stack.Screen name="workout/template/[templateId]" />
@@ -251,7 +284,10 @@ export default function RootLayout() {
           <ThemeProvider value={NAV_THEME}>
             <StatusBar style="light" />
             {database.kind === "failed" ? (
-              <LaunchError message={database.message} onRetry={database.retry} />
+              <LaunchError
+                message={database.message}
+                onRetry={database.retry}
+              />
             ) : database.kind === "ready" ? (
               <AppNavigator onReady={onNavigatorReady} />
             ) : null}

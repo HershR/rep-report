@@ -38,7 +38,10 @@ export function ListRow({
       {icon ? (
         <Icon
           as={icon}
-          className={cn("size-5", destructive ? "text-destructive" : "text-text-3")}
+          className={cn(
+            "size-5",
+            destructive ? "text-destructive" : "text-text-3",
+          )}
         />
       ) : null}
       <Text
@@ -57,7 +60,9 @@ export function ListRow({
               {value}
             </Text>
           ) : null}
-          {onPress ? <Icon as={ChevronRight} className="text-text-4 size-4" /> : null}
+          {onPress ? (
+            <Icon as={ChevronRight} className="text-text-4 size-4" />
+          ) : null}
         </>
       )}
     </>

@@ -41,11 +41,7 @@ import {
  */
 const Sheet = DialogPrimitive.Root;
 
-const SheetTrigger = DialogPrimitive.Trigger;
-
 const SheetPortal = DialogPrimitive.Portal;
-
-const SheetClose = DialogPrimitive.Close;
 
 const FullWindowOverlay =
   Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
@@ -144,12 +140,9 @@ function SheetDescription({
 
 export {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
-  SheetPortal,
   SheetTitle,
-  SheetTrigger,
 };

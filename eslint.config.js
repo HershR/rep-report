@@ -9,7 +9,10 @@ const reactHooks = require("eslint-plugin-react-hooks");
 // (bails out of) and leaves unoptimised. Warn for now, so existing bailouts
 // are visible without failing the build; `todo` adds the "not supported yet"
 // bailouts (e.g. `try` without `catch`) that aren't in the recommended set.
-const KEEP_SEVERITY = new Set(["react-hooks/rules-of-hooks", "react-hooks/exhaustive-deps"]);
+const KEEP_SEVERITY = new Set([
+  "react-hooks/rules-of-hooks",
+  "react-hooks/exhaustive-deps",
+]);
 const reactCompilerWarnings = Object.fromEntries(
   Object.keys(reactHooks.configs.recommended.rules)
     .filter((rule) => !KEEP_SEVERITY.has(rule))
@@ -18,9 +21,17 @@ const reactCompilerWarnings = Object.fromEntries(
 );
 
 const JEST_GLOBALS = Object.fromEntries(
-  ["afterAll", "afterEach", "beforeAll", "beforeEach", "describe", "expect", "it", "jest", "test"].map(
-    (name) => [name, "readonly"],
-  ),
+  [
+    "afterAll",
+    "afterEach",
+    "beforeAll",
+    "beforeEach",
+    "describe",
+    "expect",
+    "it",
+    "jest",
+    "test",
+  ].map((name) => [name, "readonly"]),
 );
 
 module.exports = defineConfig([

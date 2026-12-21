@@ -9,7 +9,7 @@ const textVariants = cva(
     "text-foreground font-sans text-base",
     Platform.select({
       web: "select-text",
-    })
+    }),
   ),
   {
     variants: {
@@ -25,15 +25,17 @@ const textVariants = cva(
         meta: "text-text-3 font-mono text-[11px] tracking-[0.06em]",
         /* uppercase the string at the call site - RN has no text-transform
            on Android for all faces */
-        sectionLabel: "text-text-3 font-mono-semibold text-[10px] tracking-[0.16em]",
-        microLabel: "text-text-3 font-mono-semibold text-[9px] tracking-[0.16em]",
+        sectionLabel:
+          "text-text-3 font-mono-semibold text-[10px] tracking-[0.16em]",
+        microLabel:
+          "text-text-3 font-mono-semibold text-[9px] tracking-[0.16em]",
         numeral: "font-mono-semibold text-[19px]",
       },
     },
     defaultVariants: {
       variant: "default",
     },
-  }
+  },
 );
 
 type TextVariantProps = VariantProps<typeof textVariants>;

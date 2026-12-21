@@ -461,7 +461,9 @@ DELETE FROM \`workout_sessions\` WHERE \`status\` = 'completed';`,
         executor
           .all<{
             created_at: number;
-          }>(`SELECT created_at FROM "__drizzle_migrations" ORDER BY created_at`)
+          }>(
+            `SELECT created_at FROM "__drizzle_migrations" ORDER BY created_at`,
+          )
           .map((row) => row.created_at),
       ).toEqual(migrations.map((m) => m.folderMillis));
     });

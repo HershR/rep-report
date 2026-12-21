@@ -23,13 +23,18 @@ const OPEN_BRACE = 0x7b;
 export function detectBackupKind(header: Uint8Array): BackupFileKind {
   if (
     header.length >= SQLITE_HEADER.length &&
-    [...SQLITE_HEADER].every((char, index) => header[index] === char.charCodeAt(0))
+    [...SQLITE_HEADER].every(
+      (char, index) => header[index] === char.charCodeAt(0),
+    )
   ) {
     return "sqlite";
   }
 
-  let index = UTF8_BOM.every((byte, offset) => header[offset] === byte) ? UTF8_BOM.length : 0;
-  while (index < header.length && JSON_WHITESPACE.has(header[index])) index += 1;
+  let index = UTF8_BOM.every((byte, offset) => header[offset] === byte)
+    ? UTF8_BOM.length
+    : 0;
+  while (index < header.length && JSON_WHITESPACE.has(header[index]))
+    index += 1;
   return header[index] === OPEN_BRACE ? "legacy-json" : "unknown";
 }
 
@@ -57,5 +62,8 @@ export function assessBackupVersion(
   }
   if (lastAppliedMillis > latestMillis) return { status: "newer" };
   if (!knownMillis.includes(lastAppliedMillis)) return { status: "unknown" };
-  return { status: "compatible", needsMigration: lastAppliedMillis < latestMillis };
+  return {
+    status: "compatible",
+    needsMigration: lastAppliedMillis < latestMillis,
+  };
 }

@@ -9,13 +9,12 @@ import {
 } from "@/db/schema";
 import { isDurationTracked } from "@/features/exercises/tracking";
 import {
-  computeRecords,
   computeSessionSeries,
-  hasAnyRecord,
   type RecordSet,
 } from "@/features/personal-records/prRules";
 import {
   RECORD_CANDIDATES_SQL,
+  recordCandidatesForExercise,
   summarizeRecordCandidates,
   type RecordCandidateRow,
 } from "@/features/personal-records/recordCandidates";
@@ -71,8 +70,8 @@ async function getQualifyingSets(
     )
     .where(and(...conditions))
     // In the order the sets were logged, as `RECORD_CANDIDATES_SQL` returns
-    // them: a tie within one session then goes to the same set on the
-    // exercise screen as in the Records list.
+    // them: a tie within one session then goes to the same set in the chart
+    // as in the records.
     .orderBy(
       asc(workoutSessions.completedAt),
       asc(workoutSessions.id),
@@ -97,16 +96,25 @@ async function canHoldRecords(exerciseId: string): Promise<boolean> {
   return row !== undefined && !isDurationTracked(row.trackingType);
 }
 
+/**
+ * One exercise's records, or null when it has none (or is duration-tracked).
+ * One query for only the sets that could hold a record, as the Records list
+ * does, rather than every set the exercise was ever logged with.
+ */
 export async function getExercisePersonalRecords(
   exerciseId: string,
 ): Promise<ExercisePersonalRecords | null> {
-  if (!(await canHoldRecords(exerciseId))) return null;
-
-  const sets = await getQualifyingSets({ exerciseId });
-  if (sets.length === 0) return null;
-
-  const records = computeRecords(exerciseId, sets);
-  return hasAnyRecord(records) ? records : null;
+  const rows = db.all<RecordCandidateRow>(
+    recordCandidatesForExercise(exerciseId),
+  );
+  const [summary] = summarizeRecordCandidates(rows);
+  if (!summary) return null;
+  const {
+    exerciseName: _name,
+    exerciseCategory: _category,
+    ...records
+  } = summary;
+  return records;
 }
 
 /**

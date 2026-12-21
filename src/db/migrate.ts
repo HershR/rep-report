@@ -51,10 +51,14 @@ export class MigrationError extends Error {
 export const MIGRATIONS_TABLE = "__drizzle_migrations";
 
 /** Same shape as drizzle's expo migrator's `readMigrationFiles`. */
-export function readMigrations({ journal, migrations }: MigrationBundle): Migration[] {
+export function readMigrations({
+  journal,
+  migrations,
+}: MigrationBundle): Migration[] {
   return journal.entries.map((entry) => {
     const sql = migrations[`m${entry.idx.toString().padStart(4, "0")}`];
-    if (sql === undefined) throw new MigrationError(`Missing migration: ${entry.tag}`);
+    if (sql === undefined)
+      throw new MigrationError(`Missing migration: ${entry.tag}`);
     return {
       tag: entry.tag,
       folderMillis: entry.when,
@@ -66,7 +70,9 @@ export function readMigrations({ journal, migrations }: MigrationBundle): Migrat
 }
 
 /** `created_at` of the newest applied migration, or null on a fresh database. */
-export function getLastAppliedMigrationMillis(executor: SqlExecutor): number | null {
+export function getLastAppliedMigrationMillis(
+  executor: SqlExecutor,
+): number | null {
   const table = executor.all<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
     [MIGRATIONS_TABLE],
@@ -83,7 +89,9 @@ export function getLastAppliedMigrationMillis(executor: SqlExecutor): number | n
 /** Broken references per "child → parent" pair, from `PRAGMA foreign_key_check`. */
 function countViolations(executor: SqlExecutor): Map<string, number> {
   const counts = new Map<string, number>();
-  for (const row of executor.all<{ table: string; parent: string }>("PRAGMA foreign_key_check")) {
+  for (const row of executor.all<{ table: string; parent: string }>(
+    "PRAGMA foreign_key_check",
+  )) {
     const key = `${row.table} → ${row.parent}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
@@ -91,7 +99,10 @@ function countViolations(executor: SqlExecutor): Map<string, number> {
 }
 
 /** The pairs with more broken references after than before. */
-function newViolations(before: Map<string, number>, after: Map<string, number>): string[] {
+function newViolations(
+  before: Map<string, number>,
+  after: Map<string, number>,
+): string[] {
   return [...after.entries()]
     .filter(([key, count]) => count > (before.get(key) ?? 0))
     .map(([key]) => key);
@@ -102,7 +113,10 @@ function newViolations(before: Map<string, number>, after: Map<string, number>):
  * with foreign keys off. Leaves `foreign_keys` ON when it returns or throws.
  * Returns the tags it applied.
  */
-export function runMigrations(executor: SqlExecutor, migrations: Migration[]): string[] {
+export function runMigrations(
+  executor: SqlExecutor,
+  migrations: Migration[],
+): string[] {
   executor.exec(
     `CREATE TABLE IF NOT EXISTS "${MIGRATIONS_TABLE}" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)`,
   );
@@ -126,10 +140,10 @@ export function runMigrations(executor: SqlExecutor, migrations: Migration[]): s
       const before = countViolations(executor);
       for (const migration of pending) {
         for (const statement of migration.statements) executor.exec(statement);
-        executor.run(`INSERT INTO "${MIGRATIONS_TABLE}" ("hash", "created_at") VALUES (?, ?)`, [
-          "",
-          migration.folderMillis,
-        ]);
+        executor.run(
+          `INSERT INTO "${MIGRATIONS_TABLE}" ("hash", "created_at") VALUES (?, ?)`,
+          ["", migration.folderMillis],
+        );
       }
       const introduced = newViolations(before, countViolations(executor));
       if (introduced.length > 0) {

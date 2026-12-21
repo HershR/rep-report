@@ -65,6 +65,7 @@ export default function EditCustomExerciseScreen() {
       ) : initialValues ? (
         <CustomExerciseForm
           initialValues={initialValues}
+          exerciseId={exerciseId}
           submitLabel="Save changes"
           isSaving={isUpdating}
           onSave={(value) => void onSave(value)}

@@ -15,7 +15,8 @@ const NEEDS_QUOTING = /[",\r\n]/;
 
 function encodeCell(cell: CsvCell): string {
   if (cell === null) return "";
-  if (typeof cell === "number") return Number.isFinite(cell) ? String(cell) : "";
+  if (typeof cell === "number")
+    return Number.isFinite(cell) ? String(cell) : "";
 
   const text = FORMULA_TRIGGER.test(cell) ? `'${cell}` : cell;
   return NEEDS_QUOTING.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -25,7 +26,10 @@ function encodeCell(cell: CsvCell): string {
  * CRLF line endings per RFC 4180, and a byte-order mark so Excel reads the
  * file as UTF-8 instead of mangling accented exercise names.
  */
-export function toCsv(header: readonly string[], rows: readonly CsvCell[][]): string {
+export function toCsv(
+  header: readonly string[],
+  rows: readonly CsvCell[][],
+): string {
   const lines = [header, ...rows].map((row) => row.map(encodeCell).join(","));
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }

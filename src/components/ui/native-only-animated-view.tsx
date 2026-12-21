@@ -18,7 +18,7 @@ function NativeOnlyAnimatedView(
     | (React.ComponentProps<typeof Animated.View> &
         React.RefAttributes<typeof Animated.View> & { as?: "View" })
     | (React.ComponentProps<typeof AnimatedPressable> &
-        React.RefAttributes<typeof AnimatedPressable> & { as: "Pressable" })
+        React.RefAttributes<typeof AnimatedPressable> & { as: "Pressable" }),
 ) {
   if (Platform.OS === "web") {
     return <>{props.children as React.ReactNode}</>;

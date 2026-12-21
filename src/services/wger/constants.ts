@@ -29,11 +29,13 @@ export const wgerCategories: Readonly<Record<number, string>> = {
 export const wgerEquipment: Readonly<Record<number, string>> = {
   1: "Barbell",
   8: "Bench",
+  12: "Cable machine",
   3: "Dumbbell",
   4: "Gym Mat",
   9: "Incline Bench",
   10: "Kettlebell",
   6: "Pull-up bar",
+  11: "Resistance band",
   2: "SZ-Bar",
   5: "Swiss Ball",
   7: "Bodyweight",

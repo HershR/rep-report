@@ -1,7 +1,10 @@
 import { View } from "react-native";
 
 import { Text } from "@/components/ui/text";
-import { type ChartPoint, ProgressLineChart } from "@/features/charts/components/ProgressLineChart";
+import {
+  type ChartPoint,
+  ProgressLineChart,
+} from "@/features/charts/components/ProgressLineChart";
 
 type MeasurementTrendChartProps = {
   /** Oldest first, already in display units. */
@@ -11,7 +14,10 @@ type MeasurementTrendChartProps = {
 };
 
 /** A body measurement over time, in the bordered panel the Trends tab uses. */
-export function MeasurementTrendChart({ points, caption }: MeasurementTrendChartProps) {
+export function MeasurementTrendChart({
+  points,
+  caption,
+}: MeasurementTrendChartProps) {
   return (
     <View className="border-border bg-surface-sunken gap-3 rounded-lg border p-4">
       <ProgressLineChart

@@ -21,6 +21,7 @@ import {
   resolveTrackingType,
   TRACKING_TYPE_OPTIONS,
 } from "@/features/exercises/tracking";
+import { useExerciseWithSameName } from "@/features/exercises/hooks/useLibraryExercises";
 import type { ExerciseFilterOption } from "@/features/exercises/types";
 import { WGER_FILTER_OPTIONS } from "@/services/wger/mappers";
 
@@ -65,6 +66,8 @@ type CustomExerciseFormProps = {
   initialName?: string;
   /** An existing exercise to edit; read once, on mount. */
   initialValues?: CustomExerciseFormValues;
+  /** The id of the exercise being edited, which doesn't count as a duplicate. */
+  exerciseId?: string;
   submitLabel?: string;
   isSaving?: boolean;
   onSave: (value: CustomExerciseFormValues) => void;
@@ -79,6 +82,7 @@ function getErrorMessage(
 export function CustomExerciseForm({
   initialName,
   initialValues,
+  exerciseId,
   submitLabel = "Create exercise",
   isSaving = false,
   onSave,
@@ -112,6 +116,8 @@ export function CustomExerciseForm({
       initialValues?.secondaryMuscles ?? [],
     ),
   }));
+  const name = useWatch({ control, name: "name" });
+  const sameName = useExerciseWithSameName(name, exerciseId);
   const category = useWatch({ control, name: "category" });
   const explicitTrackingType = useWatch({ control, name: "trackingType" });
   const trackingTypeHint = isDurationTracked(
@@ -143,6 +149,11 @@ export function CustomExerciseForm({
             />
           )}
         />
+        {sameName ? (
+          <Text variant="body" className="text-text-2 text-sm">
+            You already have an exercise called {sameName.name}.
+          </Text>
+        ) : null}
       </View>
 
       <View className="gap-2">
