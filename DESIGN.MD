@@ -1,5 +1,22 @@
 # Rep Report — Cursor-Ready App Design Document
 
+> **Status (December 2026, v2.0):** this is the original design brief the app was built from. It's kept for its product intent: who the app is for, how it should feel, and what it leaves out. Many implementation details have changed since it was written, and **where this brief and the code disagree, the code is right.** For how the app is built today, read [ARCHITECTURE.md](ARCHITECTURE.md). For setup and conventions, read [CONTRIBUTING.md](CONTRIBUTING.md).
+>
+> Out of date in particular:
+>
+> - **§2.2 Future goals** has been updated to show what has shipped.
+> - **§4 Tech stack:**
+>   - Styling is NativeWind with React Native Reusables, not stylesheets.
+>   - The workout in progress lives in SQLite and is read through TanStack Query, never Zustand. Zustand holds only the rest timer.
+> - **§5 Project structure and §6 Navigation:**
+>   - The tabs are Today, Search, Progress, Saved and Profile.
+>   - Progress replaced the planned Dashboard tab and the "Graphs/Insights" tab: it holds the workout history, weekly trends and personal records.
+>   - The folder layout is described in ARCHITECTURE.md.
+> - **§7 Domain model and §8 Schema:**
+>   - `src/db/schema.ts` is the source of truth. It adds, among other things, how each exercise is tracked (weight and reps, or time and distance) and archiving for custom exercises.
+>   - Custom exercises have shipped.
+> - **§23–§26** (the staged Cursor build plan, rules and prompt) record how the app was first planned. They aren't instructions.
+
 ## 1. Product Summary
 
 Rep Report is an Expo React Native workout tracking app inspired by apps like Strong, but designed specifically for beginners starting their fitness journey. The app should feel simple, encouraging, and low-friction. Users should be able to search exercises, save favorites, build workouts, start active workout sessions, log sets/reps/time/weight, review workout history, and track body measurements.
@@ -25,18 +42,24 @@ The first production-quality version should support:
 
 ### 2.2 Future Goals
 
+Shipped since this brief was written:
+
+- Progress charts and insights (the Progress tab and per-exercise charts).
+- Personal records.
+- Rest timers.
+- Plate calculator.
+
 Future versions may add:
+
+- Exercise library pre-download.
+- Workout scheduling.
+- Supersets.
+- RPE/RIR tracking.
+
+Out of scope while the app is offline-only (see §27 and the non-goals in CLAUDE.md):
 
 - Cloud sync.
 - User accounts.
-- Exercise library pre-download.
-- Progress charts and insights.
-- Personal records.
-- Workout scheduling.
-- Rest timers.
-- Plate calculator.
-- Supersets.
-- RPE/RIR tracking.
 - AI-based recommendations.
 
 ## 3. Target User Experience
