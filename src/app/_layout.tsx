@@ -23,9 +23,14 @@ import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { Toaster } from "sonner-native";
+import { toast, Toaster } from "sonner-native";
 
 import { initializeDatabase } from "@/db/init";
+import { importV1DatabaseOnStartup } from "@/features/backup/repositories/v1ImportRepository";
+import {
+  v1ImportMessage,
+  type V1ImportSummary,
+} from "@/features/backup/v1Import";
 import {
   createQueryClient,
   syncQueryFocusWithAppState,
@@ -98,7 +103,7 @@ export function ErrorBoundary({
 
 type DatabaseState =
   | { kind: "loading" }
-  | { kind: "ready" }
+  | { kind: "ready"; importedFromV1: V1ImportSummary | null }
   | { kind: "failed"; message: string };
 
 /**
@@ -114,8 +119,11 @@ function useDatabase(): DatabaseState & { retry: () => void } {
   useEffect(() => {
     let cancelled = false;
     initializeDatabase()
-      .then(() => {
-        if (!cancelled) setState({ kind: "ready" });
+      // The first launch on a phone that had v1 brings its data over, before
+      // any screen reads the database.
+      .then(() => importV1DatabaseOnStartup())
+      .then((importedFromV1) => {
+        if (!cancelled) setState({ kind: "ready", importedFromV1 });
       })
       .catch((error: unknown) => {
         console.error("DB init failed", error);
@@ -273,6 +281,17 @@ export default function RootLayout() {
   useEffect(() => {
     if (!showSplash) SplashScreen.hideAsync().catch(() => {});
   }, [showSplash]);
+
+  // Said once the first screen is up, so the splash doesn't hide it.
+  const importedFromV1 =
+    database.kind === "ready" ? database.importedFromV1 : null;
+  useEffect(() => {
+    if (!navigatorReady || !importedFromV1) return;
+    toast.success("Welcome to v2", {
+      description: v1ImportMessage(importedFromV1),
+      duration: 8000,
+    });
+  }, [navigatorReady, importedFromV1]);
 
   if (!fontsSettled) return null;
 

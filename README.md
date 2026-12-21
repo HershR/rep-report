@@ -8,7 +8,7 @@ I started this project to keep track of my own training and to quickly find what
 
 Everything stays on your phone. There's no account and no cloud sync. The only network call the app makes is to the [WGER](https://wger.de) exercise database when you search for exercises.
 
-**[Download the latest APK](https://github.com/HershR/rep-report/releases/latest)** from the Releases page. If you're coming from v1, export a backup in v1 before installing, then restore it in v2 from Settings.
+**[Download the latest APK](https://github.com/HershR/rep-report/releases/latest)** from the Releases page. If you used v1, install v2 over it without uninstalling first: the first time v2 opens, it copies your v1 workouts, routines, saved exercises and body weight log into the new app.
 
 ## Screenshots
 
@@ -46,7 +46,7 @@ Everything stays on your phone. There's no account and no cloud sync. The only n
 
 **Plate calculator.** Type a target weight and it shows which plates go on each side of the bar.
 
-**Backup.** Export all your data to a single file and restore it later or on another phone. Since nothing is synced, this is the only way to keep your data through a reinstall, so do it now and then. Backups from v1 can be restored too.
+**Backup.** Export all your data to a single file and restore it later or on another phone. Since nothing is synced, this is the only way to keep your data through a reinstall, so do it now and then.
 
 ## Tech
 
