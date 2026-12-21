@@ -1,4 +1,4 @@
-import type { ExerciseSearchResult } from "@/features/exercises/types";
+import type { RemoteExercise } from "@/features/exercises/types";
 import { isDurationTracked } from "@/features/exercises/tracking";
 import { mapWgerExerciseToSearchResult } from "@/services/wger/mappers";
 import type { WgerExerciseInfo } from "@/services/wger/types";
@@ -49,10 +49,7 @@ const FIXTURE_BY_WGER_ID = new Map(
  * distance, should fail loudly at seed time. Such an exercise is excluded from personal records and its own progress
  * chart, which is invisible in the UI and maddening to debug.
  */
-export function loadDemoExercises(): Record<
-  DemoExerciseKey,
-  ExerciseSearchResult
-> {
+export function loadDemoExercises(): Record<DemoExerciseKey, RemoteExercise> {
   const entries = Object.entries(DEMO_EXERCISE_WGER_IDS) as [
     DemoExerciseKey,
     number,
@@ -77,6 +74,6 @@ export function loadDemoExercises(): Record<
       accumulator[key] = mapped;
       return accumulator;
     },
-    {} as Record<DemoExerciseKey, ExerciseSearchResult>,
+    {} as Record<DemoExerciseKey, RemoteExercise>,
   );
 }

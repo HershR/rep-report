@@ -10,7 +10,7 @@ import {
 } from "@/features/workouts/components/workoutToasts";
 import {
   readActiveWorkoutCache,
-  useActiveWorkout,
+  useActiveWorkoutActions,
 } from "@/features/workouts/hooks/useActiveWorkout";
 import {
   skipRest,
@@ -21,7 +21,15 @@ import type {
   WorkoutEditorActions,
   WorkoutSessionDetails,
 } from "@/features/workouts/types";
+import {
+  summarizeWorkoutSets,
+  type WorkoutSetSummary,
+} from "@/features/workouts/setMetrics";
 import { SetUpdateQueue } from "@/features/workouts/utils/setUpdateQueue";
+import {
+  finishCleanup,
+  type FinishCleanup,
+} from "@/features/workouts/utils/workoutSummary";
 
 /** Set-field edits wait this long for more typing before they are written. */
 export const SET_UPDATE_DEBOUNCE_MS = 400;
@@ -34,8 +42,26 @@ type ActiveWorkoutEditorOptions = {
   onEnded: () => void;
 };
 
+/** Where pressing Finish leads. */
+export type FinishRequest =
+  /** Nothing to finish yet: ask for an exercise first. */
+  | "needs-exercise"
+  /** Unticked sets or empty exercises are left: ask whether to discard them. */
+  | "confirm-cleanup"
+  /** Finished (or failed, already reported), or nothing to do. */
+  | "handled";
+
 export type ActiveWorkoutEditor = {
   actions: WorkoutEditorActions;
+  /** Sets done, total and volume, for the header and footer. */
+  totals: WorkoutSetSummary;
+  /** What finishing would leave unlogged, for the clean-up dialog. */
+  cleanup: FinishCleanup;
+  /**
+   * Finish pressed: finishes at once when everything is logged, otherwise
+   * writes pending edits and says which question to ask first.
+   */
+  requestFinish: () => Promise<FinishRequest>;
   /** Writes any debounced edits now. False if one failed (already reported). */
   flushPendingEdits: () => Promise<boolean>;
   /** Ends the session; `discardUnlogged` drops unticked sets and empty exercises first. */
@@ -69,7 +95,7 @@ export function useActiveWorkoutEditor(
     renameWorkout,
     finishWorkout,
     cancelWorkout,
-  } = useActiveWorkout();
+  } = useActiveWorkoutActions();
   const queryClient = useQueryClient();
   // Every write names the session it was made from: the repository refuses to
   // write into one that is no longer in progress.
@@ -236,6 +262,21 @@ export function useActiveWorkoutEditor(
     }
   };
 
+  const exercises = workout?.exercises ?? [];
+  const totals = summarizeWorkoutSets(exercises);
+  const cleanup = finishCleanup(exercises);
+
+  const requestFinish = async (): Promise<FinishRequest> => {
+    if (!workout) return "handled";
+    if (workout.exercises.length === 0) return "needs-exercise";
+    if (!cleanup.needsCleanup) {
+      await finish(false);
+      return "handled";
+    }
+    // Write any just-typed values before asking, so "keep everything" keeps them.
+    return (await flushPendingEdits()) ? "confirm-cleanup" : "handled";
+  };
+
   const rename = (name: string) => {
     if (!workout) return;
     const next = name.trim() || "Workout";
@@ -243,5 +284,14 @@ export function useActiveWorkoutEditor(
     renameWorkout({ sessionId: workout.id, name: next }).catch(ignore);
   };
 
-  return { actions, flushPendingEdits, finish, discard, rename };
+  return {
+    actions,
+    totals,
+    cleanup,
+    requestFinish,
+    flushPendingEdits,
+    finish,
+    discard,
+    rename,
+  };
 }

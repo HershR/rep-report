@@ -2,7 +2,6 @@ import Storage from "expo-sqlite/kv-store";
 import { AppState } from "react-native";
 import { create } from "zustand";
 
-import { announceRestComplete } from "@/features/workouts/restTimer/announceRestComplete";
 import {
   cancelRestAlert,
   scheduleRestAlert,
@@ -102,9 +101,30 @@ function stopTicker() {
   ticker = null;
 }
 
+// --- Announcing ---------------------------------------------------------------
+// The store only decides *when* the user must be told a rest is over; how (a
+// toast and a haptic, see `announceRestComplete`) is registered by the app
+// shell, which keeps this module free of UI.
+
+type RestCompleteListener = () => void;
+
+const restCompleteListeners = new Set<RestCompleteListener>();
+
+/**
+ * Called each time a rest runs out and the app itself must say so. Returns the
+ * unsubscribe. A rest that ended while the app was closed is never announced
+ * (the OS notification was the alert).
+ */
+export function onRestComplete(listener: RestCompleteListener): () => void {
+  restCompleteListeners.add(listener);
+  return () => {
+    restCompleteListeners.delete(listener);
+  };
+}
+
 function announce() {
   setState({ announcedAt: Date.now() });
-  announceRestComplete();
+  for (const listener of restCompleteListeners) listener();
 }
 
 function finish(endsAt: number, now: number) {

@@ -7,12 +7,12 @@ import {
   CustomExerciseForm,
   type CustomExerciseFormValues,
 } from "@/features/exercises/components/CustomExerciseForm";
-import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
+import { useCreateCustomExercise } from "@/features/exercises/hooks/useCreateCustomExercise";
 
 export default function NewCustomExerciseScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ initialName?: string }>();
-  const { createCustomExercise, isCreating } = useFavoriteExercises();
+  const { createCustomExercise, isCreating } = useCreateCustomExercise();
   /**
    * Set from the first tap until the screen is replaced: the button is enabled
    * again as soon as the insert settles, and a second tap during the transition

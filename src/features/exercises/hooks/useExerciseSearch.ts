@@ -2,11 +2,12 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
 import { useFavoriteWgerIds } from "@/features/exercises/hooks/useFavoriteExercises";
+import { exerciseKeys } from "@/features/exercises/queryKeys";
 import {
   mergeSearchPages,
   type ExerciseSearchState,
 } from "@/features/exercises/searchFilters";
-import type { ExerciseSearchResult } from "@/features/exercises/types";
+import type { ExerciseSearchRow } from "@/features/exercises/types";
 import {
   EXERCISE_PAGE_SIZE,
   searchWgerExercises,
@@ -14,15 +15,16 @@ import {
   WGER_GC_TIME_MS,
   WGER_STALE_TIME_MS,
   WgerUnavailableError,
+  wgerRetryDelay,
 } from "@/services/wger/client";
 
 const QUERY_DEBOUNCE_MS = 300;
 const NO_FAVORITES: ReadonlySet<number> = new Set();
 
-type UseExerciseSearchResult = {
+export type UseExerciseSearchResult = {
   /** The query the shown results are for (the typed one, debounced). */
   debouncedQuery: string;
-  items: ExerciseSearchResult[];
+  items: ExerciseSearchRow[];
   total: number;
   /** Nothing to show yet: the first page of the first search is loading. */
   isLoading: boolean;
@@ -69,13 +71,12 @@ export function useExerciseSearch(
   const muscleIds = sortedIds(filters.muscleIds);
 
   const query = useInfiniteQuery({
-    queryKey: [
-      "exercise-search",
-      debouncedQuery,
+    queryKey: exerciseKeys.search({
+      query: debouncedQuery,
       categoryIds,
       equipmentIds,
       muscleIds,
-    ],
+    }),
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
       searchWgerExercises(
@@ -94,6 +95,7 @@ export function useExerciseSearch(
     // flashing a spinner on every keystroke or filter tap.
     placeholderData: keepPreviousData,
     retry: shouldRetryWgerRequest,
+    retryDelay: wgerRetryDelay,
     staleTime: WGER_STALE_TIME_MS,
     gcTime: WGER_GC_TIME_MS,
   });

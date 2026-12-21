@@ -1,12 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getProfile, upsertProfile } from "@/features/profile/repositories/profileRepository";
+import { profileKeys } from "@/features/profile/queryKeys";
+import {
+  getProfile,
+  upsertProfile,
+} from "@/features/profile/repositories/profileRepository";
 
 export function useProfile() {
   const queryClient = useQueryClient();
 
   const profileQuery = useQuery({
-    queryKey: ["profile"],
+    queryKey: profileKeys.profile(),
     queryFn: getProfile,
   });
 
@@ -16,8 +20,8 @@ export function useProfile() {
     onSuccess: (saved) => {
       // Written straight into the cache: the root navigator's guards read this
       // query, so onboarding hands over to the tabs the moment the save lands.
-      queryClient.setQueryData(["profile"], saved);
-      void queryClient.invalidateQueries({ queryKey: ["profile"] });
+      queryClient.setQueryData(profileKeys.profile(), saved);
+      void queryClient.invalidateQueries({ queryKey: profileKeys.profile() });
     },
   });
 

@@ -1,6 +1,7 @@
 import type {
+  ExerciseFilterOption,
   ExerciseSearchPage,
-  ExerciseSearchResult,
+  ExerciseSearchRow,
 } from "@/features/exercises/types";
 
 /** The list filters Search offers; each maps to a WGER filter in the client. */
@@ -74,6 +75,43 @@ export function activeFilterCount(
   );
 }
 
+export const SEARCH_FILTER_KINDS: readonly SearchFilterKind[] = [
+  "categoryIds",
+  "equipmentIds",
+  "muscleIds",
+];
+
+/** What a chip says for an id the options don't know. */
+const FILTER_FALLBACK_LABELS: Record<SearchFilterKind, string> = {
+  categoryIds: "Category",
+  equipmentIds: "Equipment",
+  muscleIds: "Muscle",
+};
+
+export type ActiveFilterChip = {
+  key: string;
+  filter: SearchFilterKind;
+  id: number;
+  label: string;
+};
+
+/** One removable chip per selected filter, categories first, in pick order. */
+export function activeFilterChips(
+  state: Pick<ExerciseSearchState, SearchFilterKind>,
+  options: Readonly<Record<SearchFilterKind, readonly ExerciseFilterOption[]>>,
+): ActiveFilterChip[] {
+  return SEARCH_FILTER_KINDS.flatMap((filter) =>
+    state[filter].map((id) => ({
+      key: `${filter}-${id}`,
+      filter,
+      id,
+      label:
+        options[filter].find((option) => option.id === id)?.name ??
+        FILTER_FALLBACK_LABELS[filter],
+    })),
+  );
+}
+
 export type SearchEmptyAction = "clearFilters" | "createCustom";
 
 /**
@@ -120,18 +158,18 @@ export function describeEmptySearch(input: {
 export function mergeSearchPages(
   pages: readonly ExerciseSearchPage[],
   favoriteWgerIds: ReadonlySet<number>,
-): ExerciseSearchResult[] {
+): ExerciseSearchRow[] {
   const seen = new Set<number>();
-  const items: ExerciseSearchResult[] = [];
+  const rows: ExerciseSearchRow[] = [];
   for (const page of pages) {
-    for (const item of page.items) {
-      if (seen.has(item.wgerExerciseId)) continue;
-      seen.add(item.wgerExerciseId);
-      items.push({
-        ...item,
-        isFavorite: favoriteWgerIds.has(item.wgerExerciseId),
+    for (const exercise of page.items) {
+      if (seen.has(exercise.wgerExerciseId)) continue;
+      seen.add(exercise.wgerExerciseId);
+      rows.push({
+        exercise,
+        isFavorite: favoriteWgerIds.has(exercise.wgerExerciseId),
       });
     }
   }
-  return items;
+  return rows;
 }

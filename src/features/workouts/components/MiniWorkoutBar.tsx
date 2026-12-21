@@ -8,8 +8,28 @@ import {
   formatElapsed,
   useElapsedSeconds,
 } from "@/features/workouts/hooks/useElapsedSeconds";
-import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
+import { useActiveWorkoutQuery } from "@/features/workouts/hooks/useActiveWorkout";
 import { useRestTimer } from "@/features/workouts/hooks/useRestTimer";
+
+/**
+ * The bar's status line. It owns both 1 Hz clocks (elapsed and rest), so their
+ * ticks re-render only this text.
+ */
+function MiniWorkoutStatus({ startedAt }: { startedAt: string }) {
+  const elapsed = useElapsedSeconds(startedAt);
+  const rest = useRestTimer();
+
+  // A rest is the more urgent number while it runs; "01:05", not "00:01:05".
+  const status = rest.isResting
+    ? `RESTING · ${formatElapsed(rest.remainingSeconds).replace(/^00:/, "")}`
+    : `IN PROGRESS · ${formatElapsed(elapsed)}`;
+
+  return (
+    <Text variant="meta" className="text-primary">
+      {status}
+    </Text>
+  );
+}
 
 /**
  * Collapsed representation of an in-progress workout, pinned just above the
@@ -19,16 +39,9 @@ import { useRestTimer } from "@/features/workouts/hooks/useRestTimer";
  */
 export function MiniWorkoutBar() {
   const router = useRouter();
-  const { activeWorkout } = useActiveWorkout();
-  const elapsed = useElapsedSeconds(activeWorkout?.startedAt);
-  const rest = useRestTimer();
+  const { inProgress } = useActiveWorkoutQuery();
 
-  if (!activeWorkout || activeWorkout.status !== "active") return null;
-
-  // A rest is the more urgent number while it runs; "01:05", not "00:01:05".
-  const status = rest.isResting
-    ? `RESTING · ${formatElapsed(rest.remainingSeconds).replace(/^00:/, "")}`
-    : `IN PROGRESS · ${formatElapsed(elapsed)}`;
+  if (!inProgress) return null;
 
   return (
     <Pressable
@@ -37,7 +50,7 @@ export function MiniWorkoutBar() {
       onPress={() =>
         router.navigate({
           pathname: "/workout/active",
-          params: { sessionId: activeWorkout.id },
+          params: { sessionId: inProgress.id },
         })
       }
     >
@@ -45,11 +58,9 @@ export function MiniWorkoutBar() {
         <Icon as={Dumbbell} className="text-primary" size={20} />
         <View className="flex-1">
           <Text variant="itemTitle" numberOfLines={1}>
-            {activeWorkout.name}
+            {inProgress.name}
           </Text>
-          <Text variant="meta" className="text-primary">
-            {status}
-          </Text>
+          <MiniWorkoutStatus startedAt={inProgress.startedAt} />
         </View>
         <Icon as={ChevronUp} className="text-text-3" size={20} />
       </View>

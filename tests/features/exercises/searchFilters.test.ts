@@ -1,4 +1,5 @@
 import {
+  activeFilterChips,
   activeFilterCount,
   describeEmptySearch,
   exerciseSearchReducer,
@@ -7,8 +8,9 @@ import {
   type ExerciseSearchState,
 } from "@/features/exercises/searchFilters";
 import type {
+  ExerciseFilterOption,
   ExerciseSearchPage,
-  ExerciseSearchResult,
+  RemoteExercise,
 } from "@/features/exercises/types";
 
 function state(
@@ -139,9 +141,8 @@ describe("describeEmptySearch (review M6)", () => {
   });
 });
 
-function result(wgerExerciseId: number): ExerciseSearchResult {
+function result(wgerExerciseId: number): RemoteExercise {
   return {
-    id: String(wgerExerciseId),
     wgerExerciseId,
     name: `Exercise ${wgerExerciseId}`,
     description: null,
@@ -150,9 +151,7 @@ function result(wgerExerciseId: number): ExerciseSearchResult {
     primaryMuscles: [],
     secondaryMuscles: [],
     imageUrl: null,
-    source: "wger",
     trackingType: "weight_reps",
-    isFavorite: false,
   };
 }
 
@@ -167,24 +166,66 @@ function page(ids: number[]): ExerciseSearchPage {
 
 describe("mergeSearchPages (review M7)", () => {
   test("flattens pages in order and marks favorites from the local set", () => {
-    const items = mergeSearchPages([page([1, 2]), page([3])], new Set([2, 3]));
-    expect(items.map((item) => [item.wgerExerciseId, item.isFavorite])).toEqual(
-      [
-        [1, false],
-        [2, true],
-        [3, true],
-      ],
-    );
+    const rows = mergeSearchPages([page([1, 2]), page([3])], new Set([2, 3]));
+    expect(
+      rows.map((row) => [row.exercise.wgerExerciseId, row.isFavorite]),
+    ).toEqual([
+      [1, false],
+      [2, true],
+      [3, true],
+    ]);
   });
 
   test("drops a row repeated across pages", () => {
-    const items = mergeSearchPages([page([1, 2]), page([2, 3])], new Set());
-    expect(items.map((item) => item.wgerExerciseId)).toEqual([1, 2, 3]);
+    const rows = mergeSearchPages([page([1, 2]), page([2, 3])], new Set());
+    expect(rows.map((row) => row.exercise.wgerExerciseId)).toEqual([1, 2, 3]);
   });
 
-  test("doesn't mutate the cached pages", () => {
+  test("doesn't copy or mutate the cached exercises", () => {
     const cached = page([5]);
-    mergeSearchPages([cached], new Set([5]));
-    expect(cached.items[0].isFavorite).toBe(false);
+    const [row] = mergeSearchPages([cached], new Set([5]));
+    expect(row.exercise).toBe(cached.items[0]);
+    expect(cached.items[0]).not.toHaveProperty("isFavorite");
+  });
+});
+
+const OPTIONS: Record<
+  "categoryIds" | "equipmentIds" | "muscleIds",
+  ExerciseFilterOption[]
+> = {
+  categoryIds: [{ id: 11, name: "Chest" }],
+  equipmentIds: [{ id: 1, name: "Barbell" }],
+  muscleIds: [{ id: 10, name: "Quads" }],
+};
+
+describe("activeFilterChips", () => {
+  test("one chip per selected id, categories first, in pick order", () => {
+    expect(
+      activeFilterChips(
+        state({ muscleIds: [10], equipmentIds: [1], categoryIds: [11] }),
+        OPTIONS,
+      ),
+    ).toEqual([
+      { key: "categoryIds-11", filter: "categoryIds", id: 11, label: "Chest" },
+      {
+        key: "equipmentIds-1",
+        filter: "equipmentIds",
+        id: 1,
+        label: "Barbell",
+      },
+      { key: "muscleIds-10", filter: "muscleIds", id: 10, label: "Quads" },
+    ]);
+  });
+
+  test("an id the options don't know gets the filter's generic label", () => {
+    expect(
+      activeFilterChips(state({ muscleIds: [99] }), OPTIONS).map(
+        (chip) => chip.label,
+      ),
+    ).toEqual(["Muscle"]);
+  });
+
+  test("no filters, no chips", () => {
+    expect(activeFilterChips(state(), OPTIONS)).toEqual([]);
   });
 });

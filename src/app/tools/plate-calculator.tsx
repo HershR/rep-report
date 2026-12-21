@@ -1,6 +1,6 @@
 import { CustomScreen, ScreenHeader } from "@/components/common";
 import { PlateCalculator } from "@/features/plate-calculator/components/PlateCalculator";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 
 export default function PlateCalculatorScreen() {
   const { weightUnit } = useAppSettings();

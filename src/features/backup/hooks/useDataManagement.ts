@@ -22,10 +22,8 @@ import {
 import { restoreLegacyBackup } from "@/features/backup/repositories/legacyBackupRepository";
 import { getWorkoutLogEntries } from "@/features/backup/repositories/workoutLogRepository";
 import { buildWorkoutLogCsv } from "@/features/backup/workoutLogCsv";
-import {
-  APP_SETTINGS_QUERY_KEY,
-  useAppSettings,
-} from "@/features/profile/hooks/useAppSettings";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
+import { settingsKeys } from "@/features/settings/queryKeys";
 import { skipRest } from "@/features/workouts/restTimer/restTimerStore";
 
 export type ExportDestination = "device" | "share";
@@ -115,9 +113,10 @@ export function useDataManagement() {
   // the fallback units until the refetch landed.
   const afterDataReplaced = async () => {
     skipRest();
-    await queryClient.refetchQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
+    const settingsKey = settingsKeys.appSettings();
+    await queryClient.refetchQueries({ queryKey: settingsKey });
     await queryClient.resetQueries({
-      predicate: (query) => query.queryKey[0] !== APP_SETTINGS_QUERY_KEY[0],
+      predicate: (query) => query.queryKey[0] !== settingsKey[0],
     });
   };
 

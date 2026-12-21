@@ -1,13 +1,18 @@
-import type { ExerciseSearchPage } from "@/features/exercises/types";
+import type { z } from "zod";
+
+import type {
+  ExerciseSearchPage,
+  RemoteExercise,
+} from "@/features/exercises/types";
 import {
   mapWgerExerciseToSearchResult,
   mapWgerSearchResponse,
 } from "@/services/wger/mappers";
-import type {
-  WgerApiListResponse,
-  WgerExerciseInfo,
-  WgerExerciseSearchRequest,
-} from "@/services/wger/types";
+import {
+  wgerExerciseInfoListSchema,
+  wgerExerciseInfoSchema,
+} from "@/services/wger/schemas";
+import type { WgerExerciseSearchRequest } from "@/services/wger/types";
 
 const WGER_BASE_URL = "https://wger.de/api/v2";
 /** Results per search page. */
@@ -43,16 +48,94 @@ export class WgerOfflineError extends WgerUnavailableError {
 }
 
 /**
- * Whether a failed WGER request is worth another try. When WGER is unreachable
- * a retry fails the same way, only later - offline used to mean ~7s of spinner
- * before any message - so only other failures (an HTTP error, a bad body) get
- * TanStack Query's usual three attempts.
+ * WGER answered with an HTTP error. `retryAfterSeconds` is its `Retry-After`
+ * header, when it sent one (usually with a 429).
+ */
+export class WgerHttpError extends Error {
+  readonly status: number;
+  readonly retryAfterSeconds: number | null;
+
+  constructor(status: number, retryAfterSeconds: number | null = null) {
+    super(`WGER request failed (${status})`);
+    this.name = "WgerHttpError";
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/**
+ * WGER answered, but not with the shape the app reads (or not with JSON at
+ * all). Asking again gets the same body, so it is never retried; screens show
+ * it as a generic error, not as being offline.
+ */
+export class WgerSchemaError extends Error {
+  readonly issues: readonly z.core.$ZodIssue[];
+
+  constructor(issues: readonly z.core.$ZodIssue[] = []) {
+    super("The exercise service sent a response the app can't read.");
+    this.name = "WgerSchemaError";
+    this.issues = issues;
+  }
+}
+
+/**
+ * `Retry-After` in seconds: either delay-seconds or an HTTP date (RFC 9110).
+ * Null when absent or unreadable. `now` is injectable for tests.
+ */
+export function parseRetryAfter(
+  value: string | null | undefined,
+  now: number = Date.now(),
+): number | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  // An HTTP date names its weekday and month; without letters it is noise
+  // that Date.parse would still read as a year ("-5").
+  if (!/[a-z]/i.test(trimmed)) return null;
+  const date = Date.parse(trimmed);
+  if (Number.isNaN(date)) return null;
+  return Math.max(0, Math.ceil((date - now) / 1000));
+}
+
+const MAX_RETRIES = 3;
+/** Longest wait between attempts, Retry-After included; past it, give up. */
+const MAX_RETRY_DELAY_MS = 30_000;
+
+function isTransientHttpError(error: Error): error is WgerHttpError {
+  return (
+    error instanceof WgerHttpError &&
+    (error.status >= 500 || error.status === 429)
+  );
+}
+
+/**
+ * Whether a failed WGER request is worth another try: only a server error
+ * (5xx) or rate limiting (429), up to three retries - and a 429 only when its
+ * Retry-After is a wait worth sitting through. Any other 4xx and a body the
+ * app can't read fail the same way again. Unreachable (offline or timed out)
+ * isn't retried either: the retry fails the same way, only later - offline
+ * used to mean ~7s of spinner before any message.
  */
 export function shouldRetryWgerRequest(
   failureCount: number,
   error: Error,
 ): boolean {
-  return !(error instanceof WgerUnavailableError) && failureCount < 3;
+  if (failureCount >= MAX_RETRIES || !isTransientHttpError(error)) {
+    return false;
+  }
+  const retryAfter = error.retryAfterSeconds;
+  return retryAfter === null || retryAfter * 1000 <= MAX_RETRY_DELAY_MS;
+}
+
+/**
+ * The wait before the next attempt: WGER's Retry-After when it sent one,
+ * otherwise TanStack Query's default backoff (1s, 2s, 4s, ...).
+ */
+export function wgerRetryDelay(failureCount: number, error: Error): number {
+  if (error instanceof WgerHttpError && error.retryAfterSeconds !== null) {
+    return Math.min(error.retryAfterSeconds * 1000, MAX_RETRY_DELAY_MS);
+  }
+  return Math.min(1000 * 2 ** failureCount, MAX_RETRY_DELAY_MS);
 }
 
 /**
@@ -130,10 +213,22 @@ export function buildExerciseSearchParams(
   return params;
 }
 
-async function fetchJson<T>(
+async function readBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    // Not JSON at all (an HTML error page, say). Anything else - the
+    // connection dropping mid-body - is handled like any other fetch failure.
+    if (error instanceof SyntaxError) throw new WgerSchemaError();
+    throw error;
+  }
+}
+
+async function fetchWger<S extends z.ZodType>(
   url: string,
+  schema: S,
   options: WgerRequestOptions = {},
-): Promise<T> {
+): Promise<z.output<S>> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const { signal } = options;
@@ -149,10 +244,15 @@ async function fetchJson<T>(
     });
 
     if (!response.ok) {
-      throw new Error(`WGER request failed (${response.status})`);
+      throw new WgerHttpError(
+        response.status,
+        parseRetryAfter(response.headers?.get("retry-after")),
+      );
     }
 
-    return (await response.json()) as T;
+    const parsed = schema.safeParse(await readBody(response));
+    if (!parsed.success) throw new WgerSchemaError(parsed.error.issues);
+    return parsed.data;
   } catch (error) {
     // The caller gave up on this request; nobody reads the outcome, and it
     // is not a timeout.
@@ -161,8 +261,8 @@ async function fetchJson<T>(
       throw new WgerTimeoutError();
     }
     // React Native's fetch rejects with a TypeError ("Network request failed")
-    // when there is no connection at all; HTTP errors are thrown above, inside
-    // the try, as plain Errors.
+    // when there is no connection at all; HTTP and schema errors are thrown
+    // above, inside the try, as their own types.
     if (error instanceof TypeError) {
       throw new WgerOfflineError();
     }
@@ -179,18 +279,15 @@ export async function searchWgerExercises(
 ): Promise<ExerciseSearchPage> {
   const params = buildExerciseSearchParams(request);
   const url = `${WGER_BASE_URL}/exerciseinfo/?${params.toString()}`;
-  const response = await fetchJson<WgerApiListResponse<WgerExerciseInfo>>(
-    url,
-    options,
-  );
+  const response = await fetchWger(url, wgerExerciseInfoListSchema, options);
   return mapWgerSearchResponse(response);
 }
 
 export async function getWgerExerciseById(
   exerciseId: number,
   options?: WgerRequestOptions,
-) {
+): Promise<RemoteExercise> {
   const url = `${WGER_BASE_URL}/exerciseinfo/${exerciseId}/`;
-  const response = await fetchJson<WgerExerciseInfo>(url, options);
+  const response = await fetchWger(url, wgerExerciseInfoSchema, options);
   return mapWgerExerciseToSearchResult(response);
 }

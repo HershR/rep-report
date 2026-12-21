@@ -2,10 +2,11 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getCompletedWorkoutDailyTotals } from "@/features/workouts/repositories/workoutRepository";
+import { workoutKeys } from "@/features/workouts/queryKeys";
 
 export function useWorkoutActivity() {
   const query = useQuery({
-    queryKey: ["workout-activity"],
+    queryKey: workoutKeys.dailyTotals(),
     queryFn: getCompletedWorkoutDailyTotals,
   });
 

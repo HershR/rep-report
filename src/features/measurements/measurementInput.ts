@@ -79,6 +79,16 @@ export function formatMeasurement(
     : `${lengthToText(value, scale.unit)} ${scale.unit}`;
 }
 
+/** A circumference's latest value for a summary row, or "—" if none is logged. */
+export function latestLengthText(
+  valueInCm: number | undefined,
+  unit: HeightUnit,
+): string {
+  return valueInCm === undefined
+    ? "—"
+    : `${lengthToText(valueInCm, unit)} ${unit}`;
+}
+
 /** A stored value in the unit the chart's axis is labelled in. */
 export function chartValue(value: number, mode: MeasurementInputMode): number {
   const display =

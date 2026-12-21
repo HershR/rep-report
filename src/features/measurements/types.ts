@@ -15,6 +15,11 @@ export type Measurement = {
   updatedAt: string;
 };
 
+/** The latest entry of each type; a type with no entries is absent. */
+export type LatestMeasurements = Partial<
+  Record<SupportedMeasurementType, Measurement>
+>;
+
 export function isSupportedMeasurementType(
   value: string,
 ): value is SupportedMeasurementType {

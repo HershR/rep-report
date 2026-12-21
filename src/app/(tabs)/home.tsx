@@ -1,23 +1,14 @@
 import { useRouter, type Href } from "expo-router";
-import {
-  Calculator,
-  ChevronRight,
-  Play,
-  Plus,
-  Settings,
-} from "lucide-react-native";
-import { Pressable, View } from "react-native";
+import { Calculator, ChevronRight, Plus, Settings } from "lucide-react-native";
+import { View } from "react-native";
 
 import { CustomScreen } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { FadeInView } from "@/components/ui/fade-in-view";
 import { Icon } from "@/components/ui/icon";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { useProfile } from "@/features/profile/hooks/useProfile";
+import { TemplateShortcuts } from "@/features/templates/components/TemplateShortcuts";
 import { useTemplateSummaries } from "@/features/templates/hooks/useWorkoutTemplates";
-import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate";
-import { templateMarker } from "@/features/templates/utils/templateMarker";
 import { WeeklyProgressCard } from "@/features/workouts/components/WeeklyProgressCard";
 import { useStartWorkout } from "@/features/workouts/hooks/useStartWorkout";
 import { useToday } from "@/hooks/useToday";
@@ -85,74 +76,23 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
-        {templatesLoading ? (
-          <View className="mt-2.5 gap-2">
-            <Skeleton className="h-[58px] w-full rounded-lg" />
-            <Skeleton className="h-[58px] w-full rounded-lg" />
-          </View>
-        ) : templates.length === 0 ? (
-          <FadeInView>
-            <Text className="text-text-3 mt-2.5 text-sm">
-              No templates yet. Create one in the Saved tab.
-            </Text>
-          </FadeInView>
-        ) : (
-          <FadeInView>
-            <View className="mt-2.5 gap-2">
-              {templates.slice(0, 3).map((template, index) => (
-                // Two sibling targets rather than a button nested in a button:
-                // a screen reader treats a pressable row as one element, which
-                // would make the inner Start unreachable.
-                <View
-                  key={template.id}
-                  className="border-border bg-card h-[58px] flex-row items-center rounded-md border pr-2"
-                >
-                  <Pressable
-                    role="button"
-                    accessibilityLabel={`Open ${template.name} template`}
-                    className="flex-1 flex-row items-center gap-3 self-stretch pl-3.5 active:opacity-80"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/workout/template/[templateId]",
-                        params: { templateId: template.id },
-                      })
-                    }
-                  >
-                    <View className="bg-surface-raised size-9 items-center justify-center rounded-md">
-                      <Text variant="meta" className="text-text-2">
-                        {templateMarker(index)}
-                      </Text>
-                    </View>
-                    <View className="flex-1 gap-1">
-                      <Text variant="itemTitle" numberOfLines={1}>
-                        {template.name}
-                      </Text>
-                      <Text variant="microLabel">
-                        {summarizeTemplate(template)}
-                      </Text>
-                    </View>
-                  </Pressable>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    className="ml-2"
-                    accessibilityLabel={`Start ${template.name}`}
-                    onPress={() =>
-                      startWorkout({
-                        kind: "template",
-                        templateId: template.id,
-                        name: template.name,
-                      })
-                    }
-                  >
-                    <Icon as={Play} className="text-primary size-4" />
-                    <Text>Start</Text>
-                  </Button>
-                </View>
-              ))}
-            </View>
-          </FadeInView>
-        )}
+        <TemplateShortcuts
+          templates={templates}
+          isLoading={templatesLoading}
+          onOpen={(template) =>
+            router.push({
+              pathname: "/workout/template/[templateId]",
+              params: { templateId: template.id },
+            })
+          }
+          onStart={(template) =>
+            startWorkout({
+              kind: "template",
+              templateId: template.id,
+              name: template.name,
+            })
+          }
+        />
       </View>
 
       {/* One utility row; it does not warrant a section header of its own. */}

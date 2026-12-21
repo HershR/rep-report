@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { toast } from "sonner-native";
 
-import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
+import { useActiveWorkoutQuery } from "@/features/workouts/hooks/useActiveWorkout";
 
 export type StartWorkoutChoice =
   | { kind: "empty" }
@@ -28,16 +28,16 @@ function paramsFor(choice: StartWorkoutChoice): Record<string, string> {
  */
 export function useStartWorkout(): (choice: StartWorkoutChoice) => void {
   const router = useRouter();
-  const { activeWorkout } = useActiveWorkout();
+  const { inProgress } = useActiveWorkoutQuery();
 
   return (choice) => {
-    if (activeWorkout?.status === "active") {
+    if (inProgress) {
       toast("A workout is already in progress", {
         description: "Finish or discard it to start another.",
       });
       router.navigate({
         pathname: "/workout/active",
-        params: { sessionId: activeWorkout.id },
+        params: { sessionId: inProgress.id },
       });
       return;
     }

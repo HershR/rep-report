@@ -7,35 +7,14 @@ import {
   type CompletedWorkoutDraft,
 } from "@/features/workouts/repositories/workoutRepository";
 import { invalidateWorkoutDerivedQueries } from "@/features/workouts/hooks/invalidateWorkoutDerivedQueries";
-
-function queryKey(sessionId?: string) {
-  return ["workout-session", sessionId] as const;
-}
+import { workoutKeys } from "@/features/workouts/queryKeys";
 
 /** A finished workout, for viewing and editing in history. */
 export function useWorkoutSession(sessionId?: string) {
-  const queryClient = useQueryClient();
   const sessionQuery = useQuery({
-    queryKey: queryKey(sessionId),
+    queryKey: workoutKeys.session(sessionId),
     enabled: Boolean(sessionId),
     queryFn: () => getWorkoutSessionDetailsById(sessionId as string),
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: (draft: CompletedWorkoutDraft) =>
-      saveCompletedWorkout(sessionId as string, draft),
-    onSuccess: async (data) => {
-      queryClient.setQueryData(queryKey(sessionId), data);
-      await invalidateWorkoutDerivedQueries(queryClient);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: () => deleteWorkoutSession(sessionId as string),
-    onSuccess: async () => {
-      queryClient.setQueryData(queryKey(sessionId), null);
-      await invalidateWorkoutDerivedQueries(queryClient);
-    },
   });
 
   return {
@@ -43,6 +22,31 @@ export function useWorkoutSession(sessionId?: string) {
     isLoading: sessionQuery.isLoading,
     error: sessionQuery.error ?? null,
     refetch: sessionQuery.refetch,
+  };
+}
+
+/** Saving or deleting a finished workout; both refresh everything derived from history. */
+export function useWorkoutSessionActions(sessionId?: string) {
+  const queryClient = useQueryClient();
+
+  const saveMutation = useMutation({
+    mutationFn: (draft: CompletedWorkoutDraft) =>
+      saveCompletedWorkout(sessionId as string, draft),
+    onSuccess: async (data) => {
+      queryClient.setQueryData(workoutKeys.session(sessionId), data);
+      await invalidateWorkoutDerivedQueries(queryClient);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteWorkoutSession(sessionId as string),
+    onSuccess: async () => {
+      queryClient.setQueryData(workoutKeys.session(sessionId), null);
+      await invalidateWorkoutDerivedQueries(queryClient);
+    },
+  });
+
+  return {
     saveCompletedWorkout: saveMutation.mutateAsync,
     deleteWorkoutSession: deleteMutation.mutateAsync,
     isSaving: saveMutation.isPending || deleteMutation.isPending,

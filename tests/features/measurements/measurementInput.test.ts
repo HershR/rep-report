@@ -4,6 +4,7 @@ import {
   EMPTY_DRAFT,
   formatMeasurement,
   inputModeFor,
+  latestLengthText,
   parseDraft,
 } from "@/features/measurements/measurementInput";
 import {
@@ -134,5 +135,13 @@ describe("measurement types (review L3)", () => {
   test("weight and height are supported types, others aren't", () => {
     expect(isSupportedMeasurementType("weight")).toBe(true);
     expect(isSupportedMeasurementType("bmi")).toBe(false);
+  });
+});
+
+describe("latestLengthText", () => {
+  test("shows a stored length in the user's unit, or a dash for none", () => {
+    expect(latestLengthText(100, "cm")).toBe("100 cm");
+    expect(latestLengthText(25.4, "in")).toBe("10 in");
+    expect(latestLengthText(undefined, "cm")).toBe("—");
   });
 });

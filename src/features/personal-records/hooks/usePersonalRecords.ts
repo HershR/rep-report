@@ -4,6 +4,7 @@ import {
   getAllPersonalRecords,
   getExercisePersonalRecords,
 } from "@/features/personal-records/repositories/personalRecordsRepository";
+import { personalRecordKeys } from "@/features/personal-records/queryKeys";
 
 /**
  * Every exercise's records. `enabled: false` keeps it from running until the
@@ -13,7 +14,7 @@ export function usePersonalRecords({
   enabled = true,
 }: { enabled?: boolean } = {}) {
   const query = useQuery({
-    queryKey: ["personal-records"],
+    queryKey: personalRecordKeys.list(),
     queryFn: getAllPersonalRecords,
     enabled,
   });
@@ -28,7 +29,7 @@ export function usePersonalRecords({
 
 export function useExercisePersonalRecords(exerciseId?: string) {
   const query = useQuery({
-    queryKey: ["personal-records", exerciseId],
+    queryKey: personalRecordKeys.exercise(exerciseId),
     enabled: Boolean(exerciseId),
     queryFn: () => getExercisePersonalRecords(exerciseId as string),
   });

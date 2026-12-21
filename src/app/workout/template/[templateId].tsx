@@ -9,18 +9,16 @@ import {
   LoadingState,
   ScreenHeader,
 } from "@/components/common";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
 import { TemplateEditor } from "@/features/templates/components/TemplateEditor";
+import { DiscardChangesDialog } from "@/features/templates/components/DiscardChangesDialog";
 import { useUnsavedChangesGuard } from "@/features/templates/hooks/useUnsavedChangesGuard";
 import { useWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplate";
 import { useDeleteWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplates";
-import {
-  templateDraftFromEditor,
-  type TemplateEditorValue,
-} from "@/features/templates/types";
+import type { TemplateEditorValue } from "@/features/templates/utils/templateEditorForm";
 
 export default function TemplateDetailScreen() {
   const router = useRouter();
@@ -44,7 +42,7 @@ export default function TemplateDetailScreen() {
   const onSave = async (value: TemplateEditorValue) => {
     if (!templateId || !template) return;
     try {
-      await saveWorkoutTemplate(templateDraftFromEditor(value));
+      await saveWorkoutTemplate(value);
     } catch {
       // The global mutation toast reports it; the edits stay on screen.
       return;
@@ -120,17 +118,10 @@ export default function TemplateDetailScreen() {
         }}
       />
 
-      <ConfirmDialog
-        open={guard.isConfirmOpen}
-        onOpenChange={(open) => {
-          if (!open) guard.cancelDiscard();
-        }}
+      <DiscardChangesDialog
+        guard={guard}
         title="Discard changes?"
         description="Your edits to this template haven't been saved."
-        confirmLabel="Discard"
-        cancelLabel="Keep editing"
-        destructive
-        onConfirm={guard.confirmDiscard}
       />
     </CustomScreen>
   );

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 import { TemplateSetRow } from "@/features/templates/components/TemplateSetRow";
 import { isDurationTracked } from "@/features/exercises/tracking";
 import type { TrackingType } from "@/db/schema";

@@ -15,15 +15,16 @@ import { Pressable, Switch, View } from "react-native";
 import { toast } from "sonner-native";
 
 import { CustomScreen, ListRow, ScreenHeader } from "@/components/common";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { DeveloperSection } from "@/components/DeveloperSection";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { DeveloperSection } from "@/features/developer/components/DeveloperSection";
 import { Text } from "@/components/ui/text";
 import {
   useDataManagement,
   type ExportDestination,
 } from "@/features/backup/hooks/useDataManagement";
 import { restoreErrorDescription } from "@/features/backup/errors";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
+import type { UnitSystem } from "@/features/settings/utils/unitSystem";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +38,7 @@ const REST_TIMER_PRESETS = [
 const UNIT_SYSTEMS = [
   { label: "Metric", value: "metric" },
   { label: "Imperial", value: "imperial" },
-] as const;
+] as const satisfies readonly SegmentedOption<UnitSystem>[];
 
 type SegmentedOption<T extends string | number> = { label: string; value: T };
 
@@ -89,7 +90,8 @@ function errorMessage(error: unknown, fallback: string): string {
 export default function SettingsScreen() {
   const router = useRouter();
   const {
-    heightUnit,
+    unitSystem,
+    setUnitSystem,
     restTimerEnabled,
     restTimerDefaultSeconds,
     updateAppSettings,
@@ -98,14 +100,6 @@ export default function SettingsScreen() {
     useDataManagement();
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-
-  const onSwitchUnitSystem = async (system: "metric" | "imperial") => {
-    await updateAppSettings(
-      system === "metric"
-        ? { weightUnit: "kg", heightUnit: "cm", distanceUnit: "km" }
-        : { weightUnit: "lb", heightUnit: "in", distanceUnit: "mi" },
-    );
-  };
 
   const onExport = async (destination: ExportDestination) => {
     try {
@@ -168,8 +162,8 @@ export default function SettingsScreen() {
         trailing={
           <Segmented
             options={UNIT_SYSTEMS}
-            value={heightUnit === "in" ? "imperial" : "metric"}
-            onChange={(system) => void onSwitchUnitSystem(system)}
+            value={unitSystem}
+            onChange={(system) => void setUnitSystem(system)}
           />
         }
       />

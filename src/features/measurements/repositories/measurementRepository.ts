@@ -1,10 +1,11 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, eq, getTableColumns, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { createUuid, nowUtc } from "@/db/utils";
 import { measurements } from "@/db/schema";
 import {
   isSupportedMeasurementType as isSupportedType,
+  type LatestMeasurements,
   type Measurement,
   SUPPORTED_MEASUREMENT_TYPES,
   type SupportedMeasurementType,
@@ -53,7 +54,11 @@ export async function createMeasurement(input: {
   return row;
 }
 
-/** One type's history, oldest first. */
+/**
+ * One type's history, oldest first. Entries logged at the same instant keep
+ * the order they were written in (then id), so the last entry is always the
+ * one `getLatestMeasurements` picks.
+ */
 export async function listMeasurements(
   measurementType: SupportedMeasurementType = "weight",
 ): Promise<Measurement[]> {
@@ -61,19 +66,45 @@ export async function listMeasurements(
     .select()
     .from(measurements)
     .where(eq(measurements.measurementType, measurementType))
-    .orderBy(asc(measurements.measuredAt));
+    .orderBy(
+      asc(measurements.measuredAt),
+      asc(measurements.createdAt),
+      asc(measurements.id),
+    );
 }
 
-export async function getLatestMeasurementByType(
-  measurementType: SupportedMeasurementType,
-): Promise<Measurement | null> {
-  const [row] = await db
-    .select()
+/**
+ * The latest entry of every type that has one, in a single query. Ties on
+ * `measured_at` go to the entry written last (then the higher id), matching
+ * the end of `listMeasurements`.
+ */
+export async function getLatestMeasurements(): Promise<LatestMeasurements> {
+  const ranked = db
+    .select({
+      ...getTableColumns(measurements),
+      rank: sql<number>`row_number() over (
+        partition by ${measurements.measurementType}
+        order by ${measurements.measuredAt} desc, ${measurements.createdAt} desc, ${measurements.id} desc
+      )`.as("rank"),
+    })
     .from(measurements)
-    .where(eq(measurements.measurementType, measurementType))
-    .orderBy(desc(measurements.measuredAt))
-    .limit(1);
-  return row ?? null;
+    .as("ranked");
+
+  const rows = await db.select().from(ranked).where(eq(ranked.rank, 1));
+
+  const latest: LatestMeasurements = {};
+  for (const row of rows) {
+    latest[row.measurementType] = {
+      id: row.id,
+      measurementType: row.measurementType,
+      value: row.value,
+      measuredAt: row.measuredAt,
+      notes: row.notes,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+  return latest;
 }
 
 /** Corrects an entry. `value` is canonical (kg for weight, cm otherwise). */
@@ -84,7 +115,11 @@ export async function updateMeasurement(
   assertPositiveValue(input.value);
   const [row] = await db
     .update(measurements)
-    .set({ value: input.value, measuredAt: input.measuredAt, updatedAt: nowUtc() })
+    .set({
+      value: input.value,
+      measuredAt: input.measuredAt,
+      updatedAt: nowUtc(),
+    })
     .where(eq(measurements.id, id))
     .returning();
   if (!row) throw new Error("Measurement not found");

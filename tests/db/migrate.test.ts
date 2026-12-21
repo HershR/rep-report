@@ -38,7 +38,10 @@ const T = "2026-01-01T00:00:00.000Z";
  * A small but realistic data set. `strandedActive` adds a second, older
  * `active` session - only possible before 0003's one-active index.
  */
-function seedWorkoutData(executor: SqlExecutor, { strandedActive }: { strandedActive: boolean }) {
+function seedWorkoutData(
+  executor: SqlExecutor,
+  { strandedActive }: { strandedActive: boolean },
+) {
   executor.run(
     `INSERT INTO exercises (id, name, source, created_at, updated_at) VALUES (?, ?, 'custom', ?, ?)`,
     ["ex-1", "Bench Press", T, T],
@@ -46,7 +49,13 @@ function seedWorkoutData(executor: SqlExecutor, { strandedActive }: { strandedAc
   const sessions: [string, string, string][] = [
     ["s-done", "completed", "2026-01-01T10:00:00.000Z"],
     ...(strandedActive
-      ? [["s-old-active", "active", "2026-01-02T10:00:00.000Z"] as [string, string, string]]
+      ? [
+          ["s-old-active", "active", "2026-01-02T10:00:00.000Z"] as [
+            string,
+            string,
+            string,
+          ],
+        ]
       : []),
     ["s-new-active", "active", "2026-01-03T10:00:00.000Z"],
   ];
@@ -96,6 +105,7 @@ describe("readMigrations", () => {
       "0003_cool_malcolm_colcord",
       "0004_many_warbird",
       "0005_sturdy_master_mold",
+      "0006_canonical_exercise_names",
     ]);
     // Strictly increasing `when`, or the "newer than last applied" filter skips some.
     const millis = migrations.map((m) => m.folderMillis);
@@ -113,7 +123,11 @@ describe("readMigrations", () => {
   test("throws MigrationError when a journal entry has no SQL", () => {
     expect(() =>
       readMigrations({
-        journal: { entries: [{ idx: 7, when: 1, tag: "0007_missing", breakpoints: true }] },
+        journal: {
+          entries: [
+            { idx: 7, when: 1, tag: "0007_missing", breakpoints: true },
+          ],
+        },
         migrations: {},
       }),
     ).toThrow(MigrationError);
@@ -121,10 +135,18 @@ describe("readMigrations", () => {
 
   test("drops empty segments between breakpoints", () => {
     const [migration] = readMigrations({
-      journal: { entries: [{ idx: 0, when: 1, tag: "0000_x", breakpoints: true }] },
-      migrations: { m0000: "SELECT 1;--> statement-breakpoint\n--> statement-breakpoint\nSELECT 2;" },
+      journal: {
+        entries: [{ idx: 0, when: 1, tag: "0000_x", breakpoints: true }],
+      },
+      migrations: {
+        m0000:
+          "SELECT 1;--> statement-breakpoint\n--> statement-breakpoint\nSELECT 2;",
+      },
     });
-    expect(migration.statements.map((s) => s.trim())).toEqual(["SELECT 1;", "SELECT 2;"]);
+    expect(migration.statements.map((s) => s.trim())).toEqual([
+      "SELECT 1;",
+      "SELECT 2;",
+    ]);
   });
 });
 
@@ -137,19 +159,30 @@ describe("runMigrations", () => {
     const applied = runMigrations(executor, migrations);
 
     expect(applied).toEqual(migrations.map((m) => m.tag));
-    expect(tableNames(executor)).toEqual(["__drizzle_migrations", ...APP_TABLES].sort());
-    expect(columnNames(executor, "workout_template_sets")).toContain("target_distance");
+    expect(tableNames(executor)).toEqual(
+      ["__drizzle_migrations", ...APP_TABLES].sort(),
+    );
+    expect(columnNames(executor, "workout_template_sets")).toContain(
+      "target_distance",
+    );
     expect(columnNames(executor, "app_settings")).toEqual(
-      expect.arrayContaining(["rest_timer_enabled", "rest_timer_default_seconds"]),
+      expect.arrayContaining([
+        "rest_timer_enabled",
+        "rest_timer_default_seconds",
+      ]),
     );
     expect(foreignKeysEnabled(executor)).toBe(1);
-    expect(getLastAppliedMigrationMillis(executor)).toBe(migrations[migrations.length - 1].folderMillis);
+    expect(getLastAppliedMigrationMillis(executor)).toBe(
+      migrations[migrations.length - 1].folderMillis,
+    );
     // Bookkeeping in drizzle's format: one row per migration, hash '', created_at = `when`.
     expect(
       executor.all<{ hash: string; created_at: number }>(
         `SELECT hash, created_at FROM "__drizzle_migrations" ORDER BY created_at`,
       ),
-    ).toEqual(migrations.map((m) => ({ hash: "", created_at: m.folderMillis })));
+    ).toEqual(
+      migrations.map((m) => ({ hash: "", created_at: m.folderMillis })),
+    );
   });
 
   test("the one-active-workout index exists after migrating", () => {
@@ -178,7 +211,9 @@ describe("runMigrations", () => {
 
   test("a database at an intermediate migration keeps its data through the rest", () => {
     const migrations = loadAppMigrations();
-    expect(runMigrations(executor, migrations.slice(0, 3))).toEqual(migrations.slice(0, 3).map((m) => m.tag));
+    expect(runMigrations(executor, migrations.slice(0, 3))).toEqual(
+      migrations.slice(0, 3).map((m) => m.tag),
+    );
     seedWorkoutData(executor, { strandedActive: true });
     executor.run(
       `INSERT INTO app_settings (id, created_at, updated_at) VALUES ('default', ?, ?)`,
@@ -189,11 +224,19 @@ describe("runMigrations", () => {
       [T, T, T, T, T, T, T, T, T],
     );
 
-    expect(runMigrations(executor, migrations)).toEqual(migrations.slice(3).map((m) => m.tag));
+    expect(runMigrations(executor, migrations)).toEqual(
+      migrations.slice(3).map((m) => m.tag),
+    );
 
     // 0003 keeps only the newest active session; the stranded one goes with its children.
-    expect(ids(executor, "workout_sessions")).toEqual(["s-done", "s-new-active"]);
-    expect(ids(executor, "workout_session_exercises")).toEqual(["wse-s-done", "wse-s-new-active"]);
+    expect(ids(executor, "workout_sessions")).toEqual([
+      "s-done",
+      "s-new-active",
+    ]);
+    expect(ids(executor, "workout_session_exercises")).toEqual([
+      "wse-s-done",
+      "wse-s-new-active",
+    ]);
     expect(ids(executor, "workout_sets")).toEqual([
       "set-s-done-0",
       "set-s-done-1",
@@ -211,8 +254,16 @@ describe("runMigrations", () => {
     expect(measurements[2].value).toBeCloseTo(90.718474, 10);
     // 0002's defaults reached the existing settings row, which 0005 re-keys.
     expect(
-      executor.all("SELECT id, rest_timer_enabled, rest_timer_default_seconds FROM app_settings"),
-    ).toEqual([{ id: "singleton", rest_timer_enabled: 1, rest_timer_default_seconds: 90 }]);
+      executor.all(
+        "SELECT id, rest_timer_enabled, rest_timer_default_seconds FROM app_settings",
+      ),
+    ).toEqual([
+      {
+        id: "singleton",
+        rest_timer_enabled: 1,
+        rest_timer_default_seconds: 90,
+      },
+    ]);
     expect(executor.all("PRAGMA foreign_key_check")).toEqual([]);
     expect(foreignKeysEnabled(executor)).toBe(1);
   });
@@ -259,14 +310,21 @@ CREATE UNIQUE INDEX \`workout_sessions_one_active_uidx\` ON \`workout_sessions\`
     test("child exercises and sets survive a drizzle-kit rebuild of workout_sessions", () => {
       const { before } = migratedWithData();
       expect(before.workout_sets).toHaveLength(4);
-      const rebuild = syntheticMigration("0004_rebuild_sessions", REBUILD_WORKOUT_SESSIONS);
-
-      expect(runMigrations(executor, [...loadAppMigrations(), rebuild])).toEqual([
+      const rebuild = syntheticMigration(
         "0004_rebuild_sessions",
-      ]);
+        REBUILD_WORKOUT_SESSIONS,
+      );
 
-      expect(ids(executor, "workout_sessions")).toEqual(before.workout_sessions);
-      expect(ids(executor, "workout_session_exercises")).toEqual(before.workout_session_exercises);
+      expect(
+        runMigrations(executor, [...loadAppMigrations(), rebuild]),
+      ).toEqual(["0004_rebuild_sessions"]);
+
+      expect(ids(executor, "workout_sessions")).toEqual(
+        before.workout_sessions,
+      );
+      expect(ids(executor, "workout_session_exercises")).toEqual(
+        before.workout_session_exercises,
+      );
       expect(ids(executor, "workout_sets")).toEqual(before.workout_sets);
       expect(
         executor.all<{ dflt_value: string | null }>(
@@ -277,7 +335,10 @@ CREATE UNIQUE INDEX \`workout_sessions_one_active_uidx\` ON \`workout_sessions\`
       expect(foreignKeysEnabled(executor)).toBe(1);
       // Cascades still work against the rebuilt parent.
       executor.exec("DELETE FROM workout_sessions WHERE id = 's-done'");
-      expect(ids(executor, "workout_sets")).toEqual(["set-s-new-active-0", "set-s-new-active-1"]);
+      expect(ids(executor, "workout_sets")).toEqual([
+        "set-s-new-active-0",
+        "set-s-new-active-1",
+      ]);
     });
 
     test("drizzle's old runner (BEGIN with foreign keys on) cascades the rebuild into the children", () => {
@@ -286,11 +347,16 @@ CREATE UNIQUE INDEX \`workout_sessions_one_active_uidx\` ON \`workout_sessions\`
       const { before } = migratedWithData();
       expect(before.workout_sets).toHaveLength(4);
       executor.exec("PRAGMA foreign_keys = ON");
-      const rebuild = syntheticMigration("0004_rebuild_sessions", REBUILD_WORKOUT_SESSIONS);
+      const rebuild = syntheticMigration(
+        "0004_rebuild_sessions",
+        REBUILD_WORKOUT_SESSIONS,
+      );
 
       legacyDrizzleMigrate(executor, [...loadAppMigrations(), rebuild]);
 
-      expect(ids(executor, "workout_sessions")).toEqual(before.workout_sessions);
+      expect(ids(executor, "workout_sessions")).toEqual(
+        before.workout_sessions,
+      );
       expect(countRows(executor, "workout_session_exercises")).toBe(0);
       expect(countRows(executor, "workout_sets")).toBe(0);
     });
@@ -310,16 +376,23 @@ CREATE UNIQUE INDEX \`workout_sessions_one_active_uidx\` ON \`workout_sessions\`
 DELETE FROM \`workout_sessions\` WHERE \`status\` = 'completed';`,
     );
 
-    expect(() => runMigrations(executor, [...migrations, broken])).toThrow(MigrationError);
+    expect(() => runMigrations(executor, [...migrations, broken])).toThrow(
+      MigrationError,
+    );
     expect(() => runMigrations(executor, [...migrations, broken])).toThrow(
       /broken references \(workout_session_exercises → workout_sessions\)/,
     );
 
     expect(schemaSnapshot(executor)).toEqual(schemaBefore);
-    expect(ids(executor, "workout_sessions")).toEqual(["s-done", "s-new-active"]);
+    expect(ids(executor, "workout_sessions")).toEqual([
+      "s-done",
+      "s-new-active",
+    ]);
     expect(ids(executor, "workout_sets")).toEqual(setsBefore);
     expect(countRows(executor, "__drizzle_migrations")).toBe(migrations.length);
-    expect(getLastAppliedMigrationMillis(executor)).toBe(migrations[migrations.length - 1].folderMillis);
+    expect(getLastAppliedMigrationMillis(executor)).toBe(
+      migrations[migrations.length - 1].folderMillis,
+    );
     expect(foreignKeysEnabled(executor)).toBe(1);
   });
 
@@ -334,16 +407,25 @@ DELETE FROM \`workout_sessions\` WHERE \`status\` = 'completed';`,
       [T, T],
     );
 
-    expect(runMigrations(executor, migrations)).toEqual(migrations.slice(3).map((m) => m.tag));
-    expect(getLastAppliedMigrationMillis(executor)).toBe(migrations[migrations.length - 1].folderMillis);
+    expect(runMigrations(executor, migrations)).toEqual(
+      migrations.slice(3).map((m) => m.tag),
+    );
+    expect(getLastAppliedMigrationMillis(executor)).toBe(
+      migrations[migrations.length - 1].folderMillis,
+    );
     expect(foreignKeysEnabled(executor)).toBe(1);
   });
 
   test("a migration with a SQL error rolls back every pending migration", () => {
     const migrations = loadAppMigrations();
-    const broken = syntheticMigration("0004_broken", "ALTER TABLE `no_such_table` ADD `x` integer;");
+    const broken = syntheticMigration(
+      "0004_broken",
+      "ALTER TABLE `no_such_table` ADD `x` integer;",
+    );
 
-    expect(() => runMigrations(executor, [...migrations, broken])).toThrow(/no_such_table/);
+    expect(() => runMigrations(executor, [...migrations, broken])).toThrow(
+      /no_such_table/,
+    );
 
     expect(tableNames(executor)).toEqual(["__drizzle_migrations"]);
     expect(countRows(executor, "__drizzle_migrations")).toBe(0);
@@ -361,7 +443,9 @@ DELETE FROM \`workout_sessions\` WHERE \`status\` = 'completed';`,
 
       expect(runMigrations(executor, migrations)).toEqual([]);
       expect(schemaSnapshot(executor)).toEqual(schemaBefore);
-      expect(countRows(executor, "__drizzle_migrations")).toBe(migrations.length);
+      expect(countRows(executor, "__drizzle_migrations")).toBe(
+        migrations.length,
+      );
       expect(foreignKeysEnabled(executor)).toBe(1);
     });
 
@@ -369,10 +453,14 @@ DELETE FROM \`workout_sessions\` WHERE \`status\` = 'completed';`,
       const migrations = loadAppMigrations();
       legacyDrizzleMigrate(executor, migrations.slice(0, 2));
 
-      expect(runMigrations(executor, migrations)).toEqual(migrations.slice(2).map((m) => m.tag));
+      expect(runMigrations(executor, migrations)).toEqual(
+        migrations.slice(2).map((m) => m.tag),
+      );
       expect(
         executor
-          .all<{ created_at: number }>(`SELECT created_at FROM "__drizzle_migrations" ORDER BY created_at`)
+          .all<{
+            created_at: number;
+          }>(`SELECT created_at FROM "__drizzle_migrations" ORDER BY created_at`)
           .map((row) => row.created_at),
       ).toEqual(migrations.map((m) => m.folderMillis));
     });

@@ -1,5 +1,6 @@
 import type { WeightUnit } from "@/db/schema";
 import type { WorkoutSessionExerciseWithDetails } from "@/features/workouts/types";
+import { findSetLocation } from "@/features/workouts/utils/findSet";
 import { parseDecimal, resolveWeightText, weightToText } from "@/lib/units";
 
 /**
@@ -50,31 +51,28 @@ export function buildSetEntryTarget(
   field: SetEntryField,
   weightUnit: WeightUnit,
 ): SetEntryTarget | null {
-  for (const exercise of exercises) {
-    const index = exercise.sets.findIndex((item) => item.id === setId);
-    if (index < 0) continue;
-    const workoutSet = exercise.sets[index];
-    const prior = index > 0 ? exercise.sets[index - 1] : null;
-    return {
-      setId,
-      exerciseName: exercise.exercise.name,
-      setNumber: index + 1,
-      setCount: exercise.sets.length,
-      field,
-      mode: workoutSet.isCompleted ? "edit" : "log",
-      reps: repsToText(workoutSet.reps),
-      weight: weightToText(workoutSet.weight, weightUnit),
-      weightKg: workoutSet.weight,
-      previous: prior
-        ? {
-            reps: repsToText(prior.reps),
-            weight: weightToText(prior.weight, weightUnit),
-            weightKg: prior.weight,
-          }
-        : null,
-    };
-  }
-  return null;
+  const location = findSetLocation(exercises, setId);
+  if (!location) return null;
+  const { exercise, set: workoutSet, index } = location;
+  const prior = index > 0 ? exercise.sets[index - 1] : null;
+  return {
+    setId,
+    exerciseName: exercise.exercise.name,
+    setNumber: index + 1,
+    setCount: exercise.sets.length,
+    field,
+    mode: workoutSet.isCompleted ? "edit" : "log",
+    reps: repsToText(workoutSet.reps),
+    weight: weightToText(workoutSet.weight, weightUnit),
+    weightKg: workoutSet.weight,
+    previous: prior
+      ? {
+          reps: repsToText(prior.reps),
+          weight: weightToText(prior.weight, weightUnit),
+          weightKg: prior.weight,
+        }
+      : null,
+  };
 }
 
 /** Whole reps; empty (or unreadable) is null, never 0. */
