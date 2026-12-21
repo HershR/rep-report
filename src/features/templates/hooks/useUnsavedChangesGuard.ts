@@ -5,7 +5,7 @@ import {
 import { useNavigation } from "expo-router";
 import { useRef, useState } from "react";
 
-type UnsavedChangesGuard = {
+export type UnsavedChangesGuard = {
   /** Lets the next navigation away through - call it right before navigating
    *  after a successful save or delete. */
   allowLeave: () => void;

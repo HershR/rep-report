@@ -28,8 +28,13 @@ afterEach(() => {
   database.close();
 });
 
+/** Applies 0005 alone; later migrations have their own tests. */
 function migrate() {
-  expect(runMigrations(executor, loadAppMigrations())).toEqual([TAG]);
+  const migrations = loadAppMigrations();
+  const index = migrations.findIndex((m) => m.tag === TAG);
+  expect(runMigrations(executor, migrations.slice(0, index + 1))).toEqual([
+    TAG,
+  ]);
 }
 
 function rows<T>(sql: string): T[] {
@@ -122,18 +127,24 @@ describe(`${TAG} — normalizing rows written before the constraints`, () => {
 
     migrate();
 
-    expect(rows("SELECT id, status, template_id FROM workout_sessions ORDER BY id")).toEqual([
+    expect(
+      rows("SELECT id, status, template_id FROM workout_sessions ORDER BY id"),
+    ).toEqual([
       { id: "s-active", status: "active", template_id: null },
       { id: "s-done", status: "completed", template_id: "t" },
       { id: "s-odd-ended", status: "completed", template_id: null },
       { id: "s-odd-open", status: "cancelled", template_id: null },
     ]);
-    expect(rows("SELECT id, is_completed, set_type FROM workout_sets ORDER BY id")).toEqual([
+    expect(
+      rows("SELECT id, is_completed, set_type FROM workout_sets ORDER BY id"),
+    ).toEqual([
       { id: "set-a", is_completed: 1, set_type: "warmup" },
       { id: "set-b", is_completed: 1, set_type: "normal" },
       { id: "set-c", is_completed: 0, set_type: "normal" },
     ]);
-    expect(rows("SELECT set_type FROM workout_template_sets")).toEqual([{ set_type: "normal" }]);
+    expect(rows("SELECT set_type FROM workout_template_sets")).toEqual([
+      { set_type: "normal" },
+    ]);
     // The rebuilds didn't cascade into children.
     expect(countRows(executor, "workout_session_exercises")).toBe(1);
     expect(countRows(executor, "workout_template_exercises")).toBe(1);
@@ -159,9 +170,17 @@ describe(`${TAG} — normalizing rows written before the constraints`, () => {
       { id: "singleton", display_name: "Older" },
     ]);
     expect(
-      rows("SELECT id, weight_unit, distance_unit, height_unit, rest_timer_enabled FROM app_settings"),
+      rows(
+        "SELECT id, weight_unit, distance_unit, height_unit, rest_timer_enabled FROM app_settings",
+      ),
     ).toEqual([
-      { id: "singleton", weight_unit: "lb", distance_unit: "km", height_unit: "cm", rest_timer_enabled: 0 },
+      {
+        id: "singleton",
+        weight_unit: "lb",
+        distance_unit: "km",
+        height_unit: "cm",
+        rest_timer_enabled: 0,
+      },
     ]);
     expect(columnNames(executor, "app_settings")).not.toContain("theme_mode");
   });
@@ -236,7 +255,9 @@ describe(`${TAG} — constraints and indexes`, () => {
   });
 
   test("the single-row tables default to the singleton id", () => {
-    executor.exec(`INSERT INTO app_settings (created_at, updated_at) VALUES ('${T}', '${T}')`);
+    executor.exec(
+      `INSERT INTO app_settings (created_at, updated_at) VALUES ('${T}', '${T}')`,
+    );
     executor.exec(
       `INSERT INTO app_settings (created_at, updated_at) VALUES ('${T}', '${T}') ON CONFLICT DO NOTHING`,
     );
@@ -249,15 +270,15 @@ describe(`${TAG} — constraints and indexes`, () => {
         .map((row) => row.detail)
         .join(" | ");
 
-    expect(plan("SELECT id FROM workout_session_exercises WHERE exercise_id = 'x'")).toMatch(
-      /USING INDEX wse_exercise_id_idx/,
-    );
-    expect(plan("SELECT id FROM workout_template_exercises WHERE exercise_id = 'x'")).toMatch(
-      /USING INDEX wte_exercise_id_idx/,
-    );
-    expect(plan("SELECT id FROM exercises ORDER BY name COLLATE NOCASE")).toMatch(
-      /exercises_name_idx/,
-    );
+    expect(
+      plan("SELECT id FROM workout_session_exercises WHERE exercise_id = 'x'"),
+    ).toMatch(/USING INDEX wse_exercise_id_idx/);
+    expect(
+      plan("SELECT id FROM workout_template_exercises WHERE exercise_id = 'x'"),
+    ).toMatch(/USING INDEX wte_exercise_id_idx/);
+    expect(
+      plan("SELECT id FROM exercises ORDER BY name COLLATE NOCASE"),
+    ).toMatch(/exercises_name_idx/);
     expect(
       plan(
         "SELECT id FROM measurements WHERE measurement_type = 'weight' ORDER BY measured_at DESC",

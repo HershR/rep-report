@@ -19,9 +19,11 @@ export type RestTimer = {
 };
 
 /**
- * The shared rest countdown (see `restTimerStore`). The end is announced by the
- * store itself - an in-app toast in the foreground, a local notification in the
- * background - so it still fires after the workout screen is hidden.
+ * The shared rest countdown (see `restTimerStore`). The end is announced
+ * outside any screen - an in-app toast (registered in the root layout) in the
+ * foreground, a local notification in the background - so it still fires after
+ * the workout screen is hidden. This re-renders every second while resting, so
+ * call it from small leaf components only.
  */
 export function useRestTimer(): RestTimer {
   const endsAt = useRestTimerStore((state) => state.endsAt);

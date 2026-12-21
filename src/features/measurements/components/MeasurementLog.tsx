@@ -1,7 +1,7 @@
 import { format } from "date-fns";
 import { useState } from "react";
 
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Text } from "@/components/ui/text";
 import { MeasurementEditSheet } from "@/features/measurements/components/MeasurementEditSheet";
 import { MeasurementEntryForm } from "@/features/measurements/components/MeasurementEntryForm";
@@ -19,7 +19,7 @@ import {
   type Measurement,
   type SupportedMeasurementType,
 } from "@/features/measurements/types";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 
 type MeasurementLogProps = {
   type: SupportedMeasurementType;

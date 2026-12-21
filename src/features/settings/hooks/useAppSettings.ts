@@ -9,9 +9,13 @@ import type { DistanceUnit, HeightUnit, WeightUnit } from "@/db/schema";
 import {
   getAppSettings,
   updateAppSettings,
-} from "@/features/profile/repositories/appSettingsRepository";
-
-export const APP_SETTINGS_QUERY_KEY = ["app-settings"] as const;
+} from "@/features/settings/repositories/appSettingsRepository";
+import {
+  unitsForSystem,
+  unitSystemOf,
+  type UnitSystem,
+} from "@/features/settings/utils/unitSystem";
+import { settingsKeys } from "@/features/settings/queryKeys";
 
 /**
  * The root layout loads this before mounting any screen, and a restore or wipe
@@ -20,7 +24,7 @@ export const APP_SETTINGS_QUERY_KEY = ["app-settings"] as const;
  * parsed as lb used to be stored that way.
  */
 export const appSettingsQueryOptions = queryOptions({
-  queryKey: APP_SETTINGS_QUERY_KEY,
+  queryKey: settingsKeys.appSettings(),
   queryFn: getAppSettings,
 });
 
@@ -44,23 +48,33 @@ export function useAppSettings() {
   const updateMutation = useMutation({
     mutationFn: updateAppSettings,
     onSuccess: (row) => {
-      if (row) queryClient.setQueryData(APP_SETTINGS_QUERY_KEY, row);
-      else void queryClient.invalidateQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
+      if (row) queryClient.setQueryData(settingsKeys.appSettings(), row);
+      else
+        void queryClient.invalidateQueries({
+          queryKey: settingsKeys.appSettings(),
+        });
     },
   });
 
   const settings = settingsQuery.data;
+  const heightUnit = settings?.heightUnit ?? DEFAULTS.heightUnit;
   return {
     appSettings: settings ?? null,
     weightUnit: settings?.weightUnit ?? DEFAULTS.weightUnit,
-    heightUnit: settings?.heightUnit ?? DEFAULTS.heightUnit,
+    heightUnit,
     distanceUnit: settings?.distanceUnit ?? DEFAULTS.distanceUnit,
+    /** Metric or imperial, as the Settings toggle shows it. */
+    unitSystem: unitSystemOf(heightUnit),
     restTimerEnabled: settings?.restTimerEnabled ?? DEFAULTS.restTimerEnabled,
-    restTimerDefaultSeconds: settings?.restTimerDefaultSeconds ?? DEFAULTS.restTimerDefaultSeconds,
+    restTimerDefaultSeconds:
+      settings?.restTimerDefaultSeconds ?? DEFAULTS.restTimerDefaultSeconds,
     isLoading: settingsQuery.isLoading,
     error: settingsQuery.error ?? null,
     refetch: settingsQuery.refetch,
     updateAppSettings: updateMutation.mutateAsync,
+    /** Switches weight, height and distance units together. */
+    setUnitSystem: (system: UnitSystem) =>
+      updateMutation.mutateAsync(unitsForSystem(system)),
     isUpdating: updateMutation.isPending,
   };
 }

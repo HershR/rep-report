@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { chartKeys } from "@/features/charts/queryKeys";
 import {
   bucketByWeek,
   mondayOf,
@@ -15,7 +16,7 @@ export const WEEKLY_VOLUME_WEEKS = 8;
  * Training volume per week for the last eight weeks, plus the eight before for
  * the trend. One query over both windows; the split is a bucketing step.
  *
- * Kept under the "volume-trend" key so `invalidateWorkoutDerivedQueries`
+ * Kept under the charts key prefix so `invalidateWorkoutDerivedQueries`
  * refreshes it after every finished or edited workout. The current week is
  * part of the key, and the bucketing follows `useToday`, so an app left open
  * over Sunday night moves on to the new week instead of labelling last week's
@@ -26,7 +27,7 @@ export function useWeeklyVolume() {
   const currentWeekStart = mondayOf(today).getTime();
 
   const query = useQuery({
-    queryKey: ["volume-trend", "weekly", WEEKLY_VOLUME_WEEKS, currentWeekStart],
+    queryKey: chartKeys.weeklyVolume(WEEKLY_VOLUME_WEEKS, currentWeekStart),
     queryFn: () =>
       getCompletedWorkoutVolumeTotals({
         since: weeklyVolumeSince(

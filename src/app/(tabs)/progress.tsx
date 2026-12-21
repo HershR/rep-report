@@ -1,90 +1,47 @@
 import { useRouter } from "expo-router";
 import { format } from "date-fns";
-import { ChevronRight, Play, Plus } from "lucide-react-native";
-import { type ComponentProps, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
-import { Calendar } from "react-native-calendars";
+import { Play, Plus } from "lucide-react-native";
+import { useState } from "react";
+import { View } from "react-native";
 
-import { CustomScreen, EmptyState, ErrorState, ListRow, LoadingState } from "@/components/common";
+import {
+  CustomScreen,
+  EmptyState,
+  ErrorState,
+  ListRow,
+  LoadingState,
+} from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
-import type { WeightUnit } from "@/db/schema";
 import { WeeklyVolumeChart } from "@/features/charts/components/WeeklyVolumeChart";
 import { usePersonalRecords } from "@/features/personal-records/hooks/usePersonalRecords";
-import type { ExercisePersonalRecordsSummary } from "@/features/personal-records/types";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { recordHeadline } from "@/features/personal-records/recordHeadline";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 import { StartWorkoutSheet } from "@/features/workouts/components/StartWorkoutSheet";
-import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
-import { useWorkoutActivity } from "@/features/workouts/hooks/useWorkoutActivity";
+import { WorkoutHistoryCalendar } from "@/features/workouts/components/WorkoutHistoryCalendar";
+import { WorkoutHistoryRow } from "@/features/workouts/components/WorkoutHistoryRow";
+import { useActiveWorkoutQuery } from "@/features/workouts/hooks/useActiveWorkout";
 import { useWorkoutHistory } from "@/features/workouts/hooks/useWorkoutHistory";
-import { THEME } from "@/lib/theme";
-import { weightToText } from "@/lib/units";
-
-type MarkedDates = NonNullable<ComponentProps<typeof Calendar>["markedDates"]>;
 
 type ProgressTab = "history" | "trends" | "records";
 
-/** Reformats a `"hsl(h s% l%)"` token into `"hsla(h, s%, l%, a)"` (legacy comma syntax). */
-function withAlpha(hsl: string, alpha: number): string {
-  const inner = hsl
-    .replace(/^hsl\(/, "")
-    .replace(/\)$/, "")
-    .trim();
-  const [h, s, l] = inner.split(/\s+/);
-  return `hsla(${h}, ${s}, ${l}, ${alpha})`;
-}
-
-/** Exercises-per-day at which the calendar cell reaches full color intensity. */
-const FULL_GRADIENT_EXERCISES = 10;
-/** Floor so any activity day stays visible even with a single exercise. */
-const MIN_ALPHA = 0.2;
-
-function intensityAlpha(exerciseCount: number): number {
-  const ratio =
-    Math.min(exerciseCount, FULL_GRADIENT_EXERCISES) / FULL_GRADIENT_EXERCISES;
-  return MIN_ALPHA + (1 - MIN_ALPHA) * ratio;
-}
-
-function headlineText(
-  record: ExercisePersonalRecordsSummary,
-  weightUnit: WeightUnit,
-): string {
-  if (record.heaviestWeight) {
-    const weightText = `${weightToText(record.heaviestWeight.weight, weightUnit)} ${weightUnit}`;
-    return record.heaviestWeight.reps !== null
-      ? `${weightText} × ${record.heaviestWeight.reps}`
-      : weightText;
-  }
-  if (record.mostReps) {
-    return `${record.mostReps.reps} reps`;
-  }
-  return "—";
-}
-
-/** Durations were rendering as raw seconds ("3120s"). */
-function formatMinutes(seconds: number | null): string {
-  const mins = Math.round((seconds ?? 0) / 60);
-  if (mins < 60) return `${mins} MIN`;
-  const hours = Math.floor(mins / 60);
-  const rest = mins % 60;
-  return rest === 0 ? `${hours}H` : `${hours}H ${rest}M`;
-}
-
 export default function ProgressScreen() {
   const router = useRouter();
-  const colors = THEME;
   const [tab, setTab] = useState<ProgressTab>("history");
   const [startSheetOpen, setStartSheetOpen] = useState(false);
-  const { activeWorkout } = useActiveWorkout();
   // Only one workout can run; offering templates then would silently reopen
   // the running one instead, so go straight to it.
-  const inProgress = activeWorkout?.status === "active" ? activeWorkout : null;
+  const { inProgress } = useActiveWorkoutQuery();
 
-  const { selectedDate, selectedDateKey, setSelectedDate, workouts, isLoading } =
-    useWorkoutHistory();
-  const { dailyTotals } = useWorkoutActivity();
+  const {
+    selectedDate,
+    selectedDateKey,
+    setSelectedDate,
+    workouts,
+    isLoading,
+  } = useWorkoutHistory();
   const { weightUnit } = useAppSettings();
   const {
     records,
@@ -92,39 +49,6 @@ export default function ProgressScreen() {
     error: recordsError,
     refetch: refetchRecords,
   } = usePersonalRecords({ enabled: tab === "records" });
-
-  const markedDates = useMemo<MarkedDates>(() => {
-    const marks: MarkedDates = {};
-    for (const day of dailyTotals) {
-      const alpha = intensityAlpha(day.exerciseCount);
-      marks[day.dateKey] = {
-        customStyles: {
-          container: {
-            backgroundColor: withAlpha(colors.primary, alpha),
-            borderRadius: 16,
-          },
-          text: {
-            color: alpha >= 0.5 ? colors.primaryForeground : colors.foreground,
-          },
-        },
-      };
-    }
-
-    const existing = marks[selectedDateKey];
-    marks[selectedDateKey] = {
-      customStyles: {
-        container: {
-          ...(existing?.customStyles?.container ?? {}),
-          borderWidth: 2,
-          borderColor: colors.foreground,
-          borderRadius: 16,
-        },
-        text: existing?.customStyles?.text ?? { color: colors.foreground },
-      },
-    };
-
-    return marks;
-  }, [dailyTotals, selectedDateKey, colors]);
 
   return (
     <CustomScreen scroll>
@@ -153,7 +77,10 @@ export default function ProgressScreen() {
       </View>
 
       <View className="mt-4 gap-4">
-        <Tabs value={tab} onValueChange={(value) => setTab(value as ProgressTab)}>
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value as ProgressTab)}
+        >
           <TabsList className="w-full">
             <TabsTrigger value="history" className="flex-1">
               <Text>History</Text>
@@ -169,30 +96,10 @@ export default function ProgressScreen() {
 
         {tab === "history" ? (
           <View className="gap-3">
-            <View className="border-border bg-card overflow-hidden rounded-lg border p-2">
-              <Calendar
-                current={selectedDateKey}
-                markingType="custom"
-                onDayPress={(day) =>
-                  setSelectedDate(new Date(`${day.dateString}T12:00:00`))
-                }
-                markedDates={markedDates}
-                theme={{
-                  calendarBackground: colors.card,
-                  dayTextColor: colors.foreground,
-                  monthTextColor: colors.foreground,
-                  textSectionTitleColor: colors.text3,
-                  textDisabledColor: colors.text4,
-                  todayTextColor: colors.primary,
-                  arrowColor: colors.primary,
-                  // The faces loaded in _layout.tsx, so the calendar matches
-                  // the type around it.
-                  textMonthFontFamily: "Archivo_700Bold",
-                  textDayFontFamily: "IBMPlexMono_500Medium",
-                  textDayHeaderFontFamily: "IBMPlexMono_600SemiBold",
-                }}
-              />
-            </View>
+            <WorkoutHistoryCalendar
+              selectedDateKey={selectedDateKey}
+              onSelectDate={setSelectedDate}
+            />
 
             <Text variant="sectionLabel">
               {format(selectedDate, "PPP").toUpperCase()}
@@ -205,34 +112,18 @@ export default function ProgressScreen() {
             ) : null}
 
             {!isLoading
-              ? workouts.map((workout) => {
-                  const setCount = workout.exercises.reduce(
-                    (total, exercise) => total + exercise.sets.length,
-                    0,
-                  );
-                  return (
-                    <Pressable
-                      key={workout.id}
-                      className="border-separator -mx-4 h-[66px] flex-row items-center gap-3 border-b px-4 active:opacity-80"
-                      onPress={() =>
-                        router.push({
-                          pathname: "/workout/[workoutId]",
-                          params: { workoutId: workout.id },
-                        })
-                      }
-                    >
-                      <View className="flex-1 gap-1">
-                        <Text variant="itemTitle" numberOfLines={1}>
-                          {workout.name}
-                        </Text>
-                        <Text variant="microLabel">
-                          {`${workout.exercises.length} EX · ${setCount} SETS · ${formatMinutes(workout.durationSeconds)}`}
-                        </Text>
-                      </View>
-                      <Icon as={ChevronRight} className="text-text-4 size-4" />
-                    </Pressable>
-                  );
-                })
+              ? workouts.map((workout) => (
+                  <WorkoutHistoryRow
+                    key={workout.id}
+                    workout={workout}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/workout/[workoutId]",
+                        params: { workoutId: workout.id },
+                      })
+                    }
+                  />
+                ))
               : null}
           </View>
         ) : null}
@@ -259,7 +150,7 @@ export default function ProgressScreen() {
                 <ListRow
                   key={record.exerciseId}
                   label={record.exerciseName}
-                  value={headlineText(record, weightUnit).toUpperCase()}
+                  value={recordHeadline(record, weightUnit).toUpperCase()}
                   onPress={() =>
                     router.push({
                       pathname: "/exercise/[exerciseId]",
@@ -276,7 +167,10 @@ export default function ProgressScreen() {
         ) : null}
       </View>
 
-      <StartWorkoutSheet visible={startSheetOpen} onClose={() => setStartSheetOpen(false)} />
+      <StartWorkoutSheet
+        visible={startSheetOpen}
+        onClose={() => setStartSheetOpen(false)}
+      />
     </CustomScreen>
   );
 }

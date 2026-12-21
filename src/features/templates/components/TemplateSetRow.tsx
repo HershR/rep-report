@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 import { useUnitTextInput } from "@/features/workouts/hooks/useUnitTextInput";
 import {
   formatDurationInput,

@@ -1,17 +1,22 @@
 import {
   buildExerciseSearchParams,
   getWgerExerciseById,
+  parseRetryAfter,
   searchWgerExercises,
+  shouldRetryWgerRequest,
+  WgerHttpError,
   WgerOfflineError,
+  WgerSchemaError,
   WgerTimeoutError,
   WgerUnavailableError,
+  wgerRetryDelay,
 } from "@/services/wger/client";
-import type {
-  WgerApiListResponse,
-  WgerExerciseInfo,
-} from "@/services/wger/types";
+import type { WgerExerciseInfoList } from "@/services/wger/types";
 
-const EMPTY_PAGE: WgerApiListResponse<WgerExerciseInfo> = {
+import exerciseInfo73 from "./fixtures/exerciseinfo-73.json";
+import exerciseInfoPage from "./fixtures/exerciseinfo-page.json";
+
+const EMPTY_PAGE: WgerExerciseInfoList = {
   count: 0,
   next: null,
   previous: null,
@@ -20,11 +25,26 @@ const EMPTY_PAGE: WgerApiListResponse<WgerExerciseInfo> = {
 
 type FetchMock = jest.Mock<Promise<Response>, [string, RequestInit?]>;
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers: Record<string, string> = {},
+): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    headers: new Headers(headers),
     json: async () => body,
+  } as Response;
+}
+
+/** A body that isn't JSON at all, e.g. a proxy's HTML error page. */
+function htmlResponse(): Response {
+  return {
+    ok: true,
+    status: 200,
+    headers: new Headers(),
+    json: async () => JSON.parse("<html>"),
   } as Response;
 }
 
@@ -185,11 +205,26 @@ describe("responses", () => {
     expect(exercise.wgerExerciseId).toBe(42);
   });
 
-  test("an HTTP error is a plain Error, not an offline error", async () => {
+  test("an HTTP error is a WgerHttpError with its status, not an offline error (A5)", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse({}, 503));
     const result = searchWgerExercises({});
     await expect(result).rejects.toThrow("WGER request failed (503)");
+    await expect(result).rejects.toBeInstanceOf(WgerHttpError);
+    await expect(result).rejects.toMatchObject({
+      status: 503,
+      retryAfterSeconds: null,
+    });
     await expect(result).rejects.not.toBeInstanceOf(WgerUnavailableError);
+  });
+
+  test("a 429 carries its Retry-After in seconds (A5)", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({}, 429, { "Retry-After": "7" }),
+    );
+    await expect(searchWgerExercises({})).rejects.toMatchObject({
+      status: 429,
+      retryAfterSeconds: 7,
+    });
   });
 
   test("a network TypeError becomes WgerOfflineError", async () => {
@@ -244,5 +279,163 @@ describe("responses", () => {
     jest.useFakeTimers();
     await searchWgerExercises({});
     expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+describe("response validation (A3)", () => {
+  test("a real exerciseinfo page parses and maps, extra fields and all", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(exerciseInfoPage));
+    const page = await searchWgerExercises({ query: "bench", limit: 2 });
+    expect(page.total).toBe(exerciseInfoPage.count);
+    expect(page.nextPage).toBe(2);
+    expect(page.items[0]).toMatchObject({
+      wgerExerciseId: 73,
+      name: "Bench Press",
+      category: "Chest",
+      equipment: ["Barbell", "Bench"],
+      primaryMuscles: ["Chest"],
+      trackingType: "weight_reps",
+    });
+  });
+
+  test("a real exerciseinfo detail parses and maps", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(exerciseInfo73));
+    const exercise = await getWgerExerciseById(73);
+    expect(exercise.name).toBe("Bench Press");
+    expect(exercise.imageUrl).toMatch(/^https:\/\/wger\.de\/media\//);
+  });
+
+  test.each([
+    ["a page without results", { count: 1, next: null, previous: null }],
+    ["results that aren't a list", { ...EMPTY_PAGE, results: {} }],
+    ["an exercise without an id", { ...EMPTY_PAGE, results: [{ name: "X" }] }],
+    [
+      "a muscle that is neither an object nor an id",
+      { ...EMPTY_PAGE, results: [{ id: 1, muscles: ["Chest"] }] },
+    ],
+    [
+      "an image without a URL",
+      { ...EMPTY_PAGE, results: [{ id: 1, images: [{ is_main: true }] }] },
+    ],
+    ["a count that isn't a number", { ...EMPTY_PAGE, count: "12" }],
+  ])("%s is a WgerSchemaError", async (_label, body) => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(body));
+    const result = searchWgerExercises({});
+    await expect(result).rejects.toBeInstanceOf(WgerSchemaError);
+    await expect(result).rejects.not.toBeInstanceOf(WgerUnavailableError);
+    await expect(result).rejects.toMatchObject({
+      issues: expect.arrayContaining([expect.anything()]),
+    });
+  });
+
+  test("a detail of the wrong shape is a WgerSchemaError", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: "73" }));
+    await expect(getWgerExerciseById(73)).rejects.toBeInstanceOf(
+      WgerSchemaError,
+    );
+  });
+
+  test("a body that isn't JSON is a WgerSchemaError, not offline", async () => {
+    fetchMock.mockResolvedValueOnce(htmlResponse());
+    const result = searchWgerExercises({});
+    await expect(result).rejects.toBeInstanceOf(WgerSchemaError);
+    await expect(result).rejects.not.toBeInstanceOf(WgerOfflineError);
+  });
+
+  test("absent optional fields and nulls the mappers tolerate still parse", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        count: null,
+        next: null,
+        previous: null,
+        results: [
+          {
+            id: 5,
+            category: null,
+            muscles: null,
+            translations: [{ language: 2, name: "Plank", description: null }],
+          },
+        ],
+      }),
+    );
+    const page = await searchWgerExercises({});
+    expect(page.total).toBe(0);
+    expect(page.items[0]).toMatchObject({ name: "Plank", primaryMuscles: [] });
+  });
+});
+
+describe("parseRetryAfter", () => {
+  const NOW = Date.parse("2026-12-20T12:00:00Z");
+
+  test("reads delay-seconds", () => {
+    expect(parseRetryAfter("0")).toBe(0);
+    expect(parseRetryAfter(" 120 ")).toBe(120);
+  });
+
+  test("reads an HTTP date as seconds from now, never negative", () => {
+    expect(parseRetryAfter("Sun, 20 Dec 2026 12:00:30 GMT", NOW)).toBe(30);
+    expect(parseRetryAfter("Sun, 20 Dec 2026 11:00:00 GMT", NOW)).toBe(0);
+  });
+
+  test("absent or unreadable is null", () => {
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter("")).toBeNull();
+    expect(parseRetryAfter("soon")).toBeNull();
+    expect(parseRetryAfter("-5")).toBeNull();
+  });
+});
+
+describe("shouldRetryWgerRequest (A5)", () => {
+  test.each([500, 502, 503, 504, 429])("retries HTTP %i", (status) => {
+    expect(shouldRetryWgerRequest(0, new WgerHttpError(status))).toBe(true);
+  });
+
+  test.each([400, 401, 403, 404, 410, 422])(
+    "never retries HTTP %i",
+    (status) => {
+      expect(shouldRetryWgerRequest(0, new WgerHttpError(status))).toBe(false);
+    },
+  );
+
+  test("never retries a response the app can't read", () => {
+    expect(shouldRetryWgerRequest(0, new WgerSchemaError())).toBe(false);
+  });
+
+  test("never retries when WGER is unreachable: it fails the same way, later", () => {
+    expect(shouldRetryWgerRequest(0, new WgerOfflineError())).toBe(false);
+    expect(shouldRetryWgerRequest(0, new WgerTimeoutError())).toBe(false);
+  });
+
+  test("never retries an unknown error", () => {
+    expect(shouldRetryWgerRequest(0, new Error("boom"))).toBe(false);
+  });
+
+  test("stops after three retries", () => {
+    const error = new WgerHttpError(503);
+    expect([0, 1, 2, 3].map((n) => shouldRetryWgerRequest(n, error))).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  test("a 429 is retried only when its Retry-After is worth waiting for", () => {
+    expect(shouldRetryWgerRequest(0, new WgerHttpError(429, 30))).toBe(true);
+    expect(shouldRetryWgerRequest(0, new WgerHttpError(429, 31))).toBe(false);
+  });
+});
+
+describe("wgerRetryDelay (A5)", () => {
+  test("honours Retry-After", () => {
+    expect(wgerRetryDelay(0, new WgerHttpError(429, 5))).toBe(5_000);
+    expect(wgerRetryDelay(2, new WgerHttpError(503, 0))).toBe(0);
+  });
+
+  test("otherwise backs off like TanStack Query's default", () => {
+    const error = new WgerHttpError(503);
+    expect([0, 1, 2, 5].map((n) => wgerRetryDelay(n, error))).toEqual([
+      1_000, 2_000, 4_000, 30_000,
+    ]);
   });
 });

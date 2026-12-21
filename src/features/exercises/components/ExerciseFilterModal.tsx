@@ -16,22 +16,26 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Text } from "@/components/ui/text";
+import type {
+  ExerciseSearchState,
+  SearchFilterKind,
+} from "@/features/exercises/searchFilters";
 import type { ExerciseFilterOption } from "@/features/exercises/types";
 
 type ExerciseFilterModalProps = {
   visible: boolean;
   onClose: () => void;
-  categoryOptions: ExerciseFilterOption[];
-  equipmentOptions: ExerciseFilterOption[];
-  muscleOptions: ExerciseFilterOption[];
-  selectedCategoryIds: number[];
-  selectedEquipmentIds: number[];
-  selectedMuscleIds: number[];
-  onToggleCategory: (id: number) => void;
-  onToggleEquipment: (id: number) => void;
-  onToggleMuscle: (id: number) => void;
+  options: Readonly<Record<SearchFilterKind, readonly ExerciseFilterOption[]>>;
+  selected: Pick<ExerciseSearchState, SearchFilterKind>;
+  onToggle: (filter: SearchFilterKind, id: number) => void;
   onClearAll: () => void;
 };
+
+const SECTIONS: readonly { filter: SearchFilterKind; title: string }[] = [
+  { filter: "categoryIds", title: "Categories" },
+  { filter: "equipmentIds", title: "Equipment" },
+  { filter: "muscleIds", title: "Muscles" },
+];
 
 function FilterSection({
   value,
@@ -42,8 +46,8 @@ function FilterSection({
 }: {
   value: string;
   title: string;
-  options: ExerciseFilterOption[];
-  selectedIds: number[];
+  options: readonly ExerciseFilterOption[];
+  selectedIds: readonly number[];
   onToggle: (id: number) => void;
 }) {
   if (options.length === 0) return null;
@@ -70,15 +74,9 @@ function FilterSection({
 export function ExerciseFilterModal({
   visible,
   onClose,
-  categoryOptions,
-  equipmentOptions,
-  muscleOptions,
-  selectedCategoryIds,
-  selectedEquipmentIds,
-  selectedMuscleIds,
-  onToggleCategory,
-  onToggleEquipment,
-  onToggleMuscle,
+  options,
+  selected,
+  onToggle,
   onClearAll,
 }: ExerciseFilterModalProps) {
   return (
@@ -98,29 +96,18 @@ export function ExerciseFilterModal({
           <Accordion
             type="multiple"
             collapsible
-            defaultValue={["categories", "equipment", "muscles"]}
+            defaultValue={SECTIONS.map((section) => section.filter)}
           >
-            <FilterSection
-              value="categories"
-              title="Categories"
-              options={categoryOptions}
-              selectedIds={selectedCategoryIds}
-              onToggle={onToggleCategory}
-            />
-            <FilterSection
-              value="equipment"
-              title="Equipment"
-              options={equipmentOptions}
-              selectedIds={selectedEquipmentIds}
-              onToggle={onToggleEquipment}
-            />
-            <FilterSection
-              value="muscles"
-              title="Muscles"
-              options={muscleOptions}
-              selectedIds={selectedMuscleIds}
-              onToggle={onToggleMuscle}
-            />
+            {SECTIONS.map(({ filter, title }) => (
+              <FilterSection
+                key={filter}
+                value={filter}
+                title={title}
+                options={options[filter]}
+                selectedIds={selected[filter]}
+                onToggle={(id) => onToggle(filter, id)}
+              />
+            ))}
           </Accordion>
         </ScrollView>
 

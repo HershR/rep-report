@@ -1,57 +1,31 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, MoreHorizontal } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
 
 import { CustomScreen, ErrorState, LoadingState } from "@/components/common";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Text } from "@/components/ui/text";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
-import { RestTimerBar } from "@/features/workouts/components/RestTimerBar";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
+import { ActiveWorkoutFooter } from "@/features/workouts/components/ActiveWorkoutFooter";
+import { ActiveWorkoutHeader } from "@/features/workouts/components/ActiveWorkoutHeader";
+import {
+  FinishCleanupDialog,
+  NoExercisesAlert,
+} from "@/features/workouts/components/FinishWorkoutDialogs";
 import { WorkoutEditor } from "@/features/workouts/components/WorkoutEditor";
+import { WorkoutOptionsSheet } from "@/features/workouts/components/WorkoutOptionsSheet";
 import {
   useActiveWorkoutBootstrap,
   type ActiveWorkoutParams,
 } from "@/features/workouts/hooks/useActiveWorkoutBootstrap";
 import { useActiveWorkoutEditor } from "@/features/workouts/hooks/useActiveWorkoutEditor";
-import {
-  formatElapsed,
-  useElapsedSeconds,
-} from "@/features/workouts/hooks/useElapsedSeconds";
-import { useRestTimer } from "@/features/workouts/hooks/useRestTimer";
-import { summarizeWorkoutSets } from "@/features/workouts/setMetrics";
-import { toDisplayWeight } from "@/lib/units";
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 export default function ActiveWorkoutScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<ActiveWorkoutParams>();
   const { weightUnit, restTimerEnabled, restTimerDefaultSeconds } =
     useAppSettings();
-  const rest = useRestTimer();
   const [showOptions, setShowOptions] = useState(false);
-  const [nameDraft, setNameDraft] = useState("");
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [noExerciseAlertOpen, setNoExerciseAlertOpen] = useState(false);
@@ -70,7 +44,6 @@ export default function ActiveWorkoutScreen() {
     restTimerDefaultSeconds,
     onEnded: dismiss,
   });
-  const elapsedSeconds = useElapsedSeconds(workout?.startedAt);
 
   if (!workout) {
     return (
@@ -91,116 +64,30 @@ export default function ActiveWorkoutScreen() {
     );
   }
 
-  const totals = summarizeWorkoutSets(workout.exercises);
-  const incompleteSetCount = totals.total - totals.done;
-  const emptyExerciseCount = workout.exercises.filter(
-    (exercise) => exercise.sets.length === 0,
-  ).length;
-  const cleanupParts: string[] = [];
-  if (incompleteSetCount > 0)
-    cleanupParts.push(plural(incompleteSetCount, "unmarked set"));
-  if (emptyExerciseCount > 0)
-    cleanupParts.push(plural(emptyExerciseCount, "empty exercise"));
-  const cleanupSummary = `This workout has ${cleanupParts.join(" and ")}.`;
-
-  const closeOptions = () => {
-    // Committed on close as well as on submit: swiping the sheet away used to
-    // drop a rename that was never blurred.
-    editor.rename(nameDraft);
-    setShowOptions(false);
-  };
-
   const onFinishPressed = async () => {
-    if (workout.exercises.length === 0) {
-      setNoExerciseAlertOpen(true);
-      return;
-    }
-    if (incompleteSetCount === 0 && emptyExerciseCount === 0) {
-      await editor.finish(false);
-      return;
-    }
-    // Write any just-typed values before asking, so "keep everything" keeps them.
-    if (await editor.flushPendingEdits()) setCleanupDialogOpen(true);
+    const next = await editor.requestFinish();
+    if (next === "needs-exercise") setNoExerciseAlertOpen(true);
+    else if (next === "confirm-cleanup") setCleanupDialogOpen(true);
   };
 
   return (
     <CustomScreen
       stickyFooter={
-        <>
-          <RestTimerBar
-            isResting={rest.isResting}
-            remainingSeconds={rest.remainingSeconds}
-            totalSeconds={rest.totalSeconds}
-            defaultSeconds={restTimerDefaultSeconds}
-            onStart={(seconds) => rest.startRest(seconds)}
-            onAddTime={(delta) => rest.addTime(delta)}
-            onSkip={() => rest.skipRest()}
-          />
-          <View className="border-border bg-surface-sunken flex-row items-center gap-5 border-t px-5 pt-3.5 pb-5">
-            <View className="gap-1">
-              <Text variant="microLabel">ELAPSED</Text>
-              <Text variant="numeral" className="text-[17px]">
-                {formatElapsed(elapsedSeconds)}
-              </Text>
-            </View>
-            <View className="gap-1">
-              <Text variant="microLabel">VOLUME</Text>
-              <Text variant="numeral" className="text-[17px]">
-                {Math.round(
-                  toDisplayWeight(totals.volumeKg, weightUnit),
-                ).toLocaleString()}
-              </Text>
-            </View>
-            <View className="flex-1" />
-            <Button onPress={() => void onFinishPressed()}>
-              <Text>Finish</Text>
-            </Button>
-          </View>
-        </>
+        <ActiveWorkoutFooter
+          startedAt={workout.startedAt}
+          volumeKg={editor.totals.volumeKg}
+          weightUnit={weightUnit}
+          restTimerDefaultSeconds={restTimerDefaultSeconds}
+          onFinish={() => void onFinishPressed()}
+        />
       }
     >
-      {/* Header carries identity and position; actions live in the bottom bar. */}
-      <View className="-mx-2 flex-row items-center gap-1 pb-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11"
-          accessibilityLabel="Hide workout"
-          onPress={dismiss}
-        >
-          <Icon as={ChevronLeft} className="text-foreground" />
-        </Button>
-        <View className="flex-1 items-center">
-          <Text variant="cardTitle" numberOfLines={1} className="text-[16px]">
-            {workout.name}
-          </Text>
-          <Text variant="microLabel" className="mt-0.5">
-            {totals.done} OF {totals.total} SETS
-          </Text>
-        </View>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11"
-          accessibilityLabel="Workout options"
-          onPress={() => {
-            setNameDraft(workout.name);
-            setShowOptions(true);
-          }}
-        >
-          <Icon as={MoreHorizontal} className="text-foreground" />
-        </Button>
-      </View>
-
-      {/* How far through the session you are, at a glance. */}
-      <View className="bg-surface-raised -mx-4 h-[3px]">
-        <View
-          className="bg-primary h-full"
-          style={{
-            width: `${totals.total ? (totals.done / totals.total) * 100 : 0}%`,
-          }}
-        />
-      </View>
+      <ActiveWorkoutHeader
+        name={workout.name}
+        totals={editor.totals}
+        onHide={dismiss}
+        onOpenOptions={() => setShowOptions(true)}
+      />
 
       <WorkoutEditor
         exercises={workout.exercises}
@@ -218,85 +105,28 @@ export default function ActiveWorkoutScreen() {
         }
       />
 
-      {/* Options: rename the in-progress workout. */}
-      <Sheet
+      <WorkoutOptionsSheet
         open={showOptions}
-        onOpenChange={(open) => {
-          if (open) setShowOptions(true);
-          else closeOptions();
+        name={workout.name}
+        onOpen={() => setShowOptions(true)}
+        onClose={(name) => {
+          editor.rename(name);
+          setShowOptions(false);
         }}
-      >
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Workout options</SheetTitle>
-          </SheetHeader>
-          <View className="gap-2">
-            <Label>Name</Label>
-            <Input
-              value={nameDraft}
-              onChangeText={setNameDraft}
-              onSubmitEditing={closeOptions}
-              returnKeyType="done"
-              placeholder="Workout"
-            />
-          </View>
-        </SheetContent>
-      </Sheet>
+      />
 
-      <AlertDialog
+      <NoExercisesAlert
         open={noExerciseAlertOpen}
         onOpenChange={setNoExerciseAlertOpen}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Add at least one exercise</AlertDialogTitle>
-            <AlertDialogDescription>
-              Workout needs one exercise before completing.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button onPress={() => setNoExerciseAlertOpen(false)}>
-              <Text>OK</Text>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
 
-      <AlertDialog open={cleanupDialogOpen} onOpenChange={setCleanupDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Clean up before finishing?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {`${cleanupSummary} Discard them, or keep everything?`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <Button
-              variant="outline"
-              onPress={() => setCleanupDialogOpen(false)}
-            >
-              <Text>Cancel</Text>
-            </Button>
-            <Button
-              variant="destructive"
-              onPress={() => {
-                setCleanupDialogOpen(false);
-                void editor.finish(true);
-              }}
-            >
-              <Text>Discard</Text>
-            </Button>
-            <Button
-              onPress={() => {
-                setCleanupDialogOpen(false);
-                void editor.finish(false);
-              }}
-            >
-              <Text>Keep everything</Text>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <FinishCleanupDialog
+        open={cleanupDialogOpen}
+        onOpenChange={setCleanupDialogOpen}
+        summary={editor.cleanup.summary}
+        onDiscard={() => void editor.finish(true)}
+        onKeep={() => void editor.finish(false)}
+      />
 
       <ConfirmDialog
         open={cancelConfirmOpen}

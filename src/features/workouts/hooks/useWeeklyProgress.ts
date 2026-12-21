@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { startOfWeek } from "date-fns";
 
 import { getWeekProgress } from "@/features/workouts/repositories/workoutRepository";
+import { workoutKeys } from "@/features/workouts/queryKeys";
 import { useToday } from "@/hooks/useToday";
 
 /** Weekly goals (Monday-start week). */
@@ -14,11 +15,10 @@ export function useWeeklyProgress() {
   // of showing last week's bars as "this week".
   const weekStart = startOfWeek(useToday(), { weekStartsOn: 1 }).getTime();
 
-  // Keyed under the "workout-activity" namespace so the existing
-  // `invalidateQueries(["workout-activity"])` calls on workout completion
-  // refresh this via React Query's prefix matching — no extra invalidations.
+  // Keyed under `workoutKeys.activity()`, so finishing or editing a workout
+  // (invalidateWorkoutDerivedQueries) refreshes this through prefix matching.
   const query = useQuery({
-    queryKey: ["workout-activity", "current-week", weekStart],
+    queryKey: workoutKeys.weekProgress(weekStart),
     queryFn: () => getWeekProgress(new Date(weekStart)),
   });
 

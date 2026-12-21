@@ -20,23 +20,17 @@ import {
   resolveTrackingType,
   TRACKING_TYPE_OPTIONS,
 } from "@/features/exercises/tracking";
-import {
-  wgerCategories,
-  wgerEquipment,
-  wgerMuscles,
-} from "@/services/wger/constants";
+import type { ExerciseFilterOption } from "@/features/exercises/types";
+import { WGER_FILTER_OPTIONS } from "@/services/wger/mappers";
 
-const CATEGORY_OPTIONS = Object.values(wgerCategories).sort((a, b) =>
-  a.localeCompare(b),
-);
-const EQUIPMENT_OPTIONS = Object.values(wgerEquipment).sort((a, b) =>
-  a.localeCompare(b),
-);
-const MUSCLE_OPTIONS = Array.from(
-  new Set(
-    wgerMuscles.map((muscle) => muscle.name_en || muscle.name).filter(Boolean),
-  ),
-).sort((a, b) => a.localeCompare(b));
+/** The same names Search filters on and saved WGER exercises store. */
+function optionNames(options: readonly ExerciseFilterOption[]): string[] {
+  return Array.from(new Set(options.map((option) => option.name)));
+}
+
+const CATEGORY_OPTIONS = optionNames(WGER_FILTER_OPTIONS.categoryIds);
+const EQUIPMENT_OPTIONS = optionNames(WGER_FILTER_OPTIONS.equipmentIds);
+const MUSCLE_OPTIONS = optionNames(WGER_FILTER_OPTIONS.muscleIds);
 
 const customExerciseFormSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),

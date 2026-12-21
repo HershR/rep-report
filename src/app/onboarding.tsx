@@ -1,50 +1,40 @@
 import { useState } from "react";
 import { View } from "react-native";
-import DateTimePicker, {
-  type DateTimePickerEvent,
-} from "@react-native-community/datetimepicker";
-import { format } from "date-fns";
 import { toast } from "sonner-native";
 
 import { CustomScreen } from "@/components/common";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Text } from "@/components/ui/text";
 import { restoreErrorDescription } from "@/features/backup/errors";
 import { useDataManagement } from "@/features/backup/hooks/useDataManagement";
+import { ProfileForm } from "@/features/profile/components/ProfileForm";
 import { useProfile } from "@/features/profile/hooks/useProfile";
-import { formatDateOfBirth } from "@/features/profile/utils/dateOfBirth";
+import {
+  EMPTY_PROFILE_FORM,
+  isProfileFormComplete,
+  toProfileInput,
+  type ProfileFormValues,
+} from "@/features/profile/utils/profileForm";
 
 export default function OnboardingScreen() {
   const { saveProfile, isSaving } = useProfile();
   const { restoreData, isBusy: isRestoring } = useDataManagement();
-  const [displayName, setDisplayName] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState<Date | null>(null);
-  const [showDobPicker, setShowDobPicker] = useState(false);
+  const [values, setValues] = useState(EMPTY_PROFILE_FORM);
   const [nameTouched, setNameTouched] = useState(false);
 
-  const nameError = nameTouched && !displayName.trim();
+  const nameError = nameTouched && !isProfileFormComplete(values);
 
-  const onChangeDob = (event: DateTimePickerEvent, selected?: Date) => {
-    if (event.type === "dismissed") {
-      setShowDobPicker(false);
-      return;
-    }
-    if (!selected) return;
-    setDateOfBirth(selected);
-    setShowDobPicker(false);
+  const onChangeValues = (next: ProfileFormValues) => {
+    setValues(next);
+    if (isProfileFormComplete(next)) setNameTouched(false);
   };
 
   const onGetStarted = async () => {
-    if (!displayName.trim()) {
+    if (!isProfileFormComplete(values)) {
       setNameTouched(true);
       return;
     }
-    await saveProfile({
-      displayName: displayName.trim(),
-      dateOfBirth: dateOfBirth ? formatDateOfBirth(dateOfBirth) : null,
-    });
+    await saveProfile(toProfileInput(values));
     // No navigation: the saved profile flips the root guard, which removes
     // this screen and lands on Home.
   };
@@ -75,41 +65,13 @@ export default function OnboardingScreen() {
         </Text>
       </View>
 
-      <View className="mt-10 gap-5">
-        <View className="gap-2">
-          <Label>What should we call you?</Label>
-          <Input
-            value={displayName}
-            onChangeText={(text) => {
-              setDisplayName(text);
-              if (text.trim()) setNameTouched(false);
-            }}
-            placeholder="Display name"
-            autoFocus
-          />
-          {nameError ? (
-            <Text className="text-destructive text-sm">
-              Enter your name to continue.
-            </Text>
-          ) : null}
-        </View>
-
-        <View className="gap-2">
-          <Label>Date of birth (optional)</Label>
-          <Button variant="outline" onPress={() => setShowDobPicker(true)}>
-            <Text>
-              {dateOfBirth ? format(dateOfBirth, "PPP") : "Set date of birth"}
-            </Text>
-          </Button>
-          {showDobPicker ? (
-            <DateTimePicker
-              mode="date"
-              value={dateOfBirth ?? new Date(2000, 0, 1)}
-              onChange={onChangeDob}
-            />
-          ) : null}
-        </View>
-      </View>
+      <ProfileForm
+        className="mt-10 gap-5"
+        values={values}
+        onChange={onChangeValues}
+        nameError={nameError ? "Enter your name to continue." : null}
+        autoFocusName
+      />
 
       <Button
         size="lg"

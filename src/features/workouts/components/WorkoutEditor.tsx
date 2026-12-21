@@ -2,12 +2,12 @@ import { useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 
 import { EmptyState } from "@/components/common";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 import { AddSavedExerciseSheet } from "@/features/templates/components/AddSavedExerciseSheet";
 import { SetEntrySheet } from "@/features/workouts/components/SetEntrySheet";
 import { WorkoutExerciseBlock } from "@/features/workouts/components/WorkoutExerciseBlock";
@@ -20,6 +20,7 @@ import {
   resolveSetEntry,
   type SetEntryTarget,
 } from "@/features/workouts/utils/setEntry";
+import { findSetLocation } from "@/features/workouts/utils/findSet";
 
 type PendingDelete =
   | { kind: "set"; setId: string }
@@ -62,9 +63,7 @@ export function WorkoutEditor({
   );
 
   const requestDeleteSet = (setId: string) => {
-    const logged = exercises.some((exercise) =>
-      exercise.sets.some((set) => set.id === setId && set.isCompleted),
-    );
+    const logged = findSetLocation(exercises, setId)?.set.isCompleted ?? false;
     if (confirmDeletes && logged) setPendingDelete({ kind: "set", setId });
     else actions.deleteSet(setId);
   };

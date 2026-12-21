@@ -1,28 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import {
-  invalidateTemplateQueries,
-  templateQueryKey,
-} from "@/features/templates/hooks/templateQueryKeys";
+import { invalidateTemplateQueries } from "@/features/templates/hooks/invalidateTemplateQueries";
+import { templateKeys } from "@/features/templates/queryKeys";
 import {
   getWorkoutTemplateById,
   saveWorkoutTemplate,
 } from "@/features/templates/repositories/templateRepository";
-import type { WorkoutTemplateDraft } from "@/features/templates/types";
+import {
+  templateDraftFromEditor,
+  type TemplateEditorValue,
+} from "@/features/templates/utils/templateEditorForm";
 
-/** One template for the editor. With no id, `saveWorkoutTemplate` creates one. */
+/**
+ * One template for the editor. `saveWorkoutTemplate` takes the submitted form
+ * and resolves to the saved id; with no template id it creates one.
+ */
 export function useWorkoutTemplate(templateId?: string) {
   const queryClient = useQueryClient();
 
   const templateQuery = useQuery({
-    queryKey: templateQueryKey(templateId),
+    queryKey: templateKeys.detail(templateId),
     enabled: Boolean(templateId),
     queryFn: () => getWorkoutTemplateById(templateId as string),
   });
 
   const saveMutation = useMutation({
-    mutationFn: (draft: WorkoutTemplateDraft) =>
-      saveWorkoutTemplate(templateId ?? null, draft),
+    mutationFn: (value: TemplateEditorValue) =>
+      saveWorkoutTemplate(templateId ?? null, templateDraftFromEditor(value)),
     onSuccess: (savedId) =>
       invalidateTemplateQueries(queryClient, {
         templateId: savedId,

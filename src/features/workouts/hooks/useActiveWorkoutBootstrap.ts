@@ -6,8 +6,8 @@ import {
   startWorkout,
 } from "@/features/workouts/repositories/workoutRepository";
 import {
-  ACTIVE_WORKOUT_QUERY_KEY,
-  useActiveWorkout,
+  setActiveWorkoutCache,
+  useActiveWorkoutQuery,
 } from "@/features/workouts/hooks/useActiveWorkout";
 import type { WorkoutSessionDetails } from "@/features/workouts/types";
 
@@ -44,7 +44,7 @@ export function useActiveWorkoutBootstrap(
   onNothingToResume: () => void,
 ): ActiveWorkoutBootstrap {
   const queryClient = useQueryClient();
-  const { activeWorkout, isLoaded, error, refetch } = useActiveWorkout();
+  const { activeWorkout, isLoaded, error, refetch } = useActiveWorkoutQuery();
 
   const {
     mutate: start,
@@ -61,7 +61,7 @@ export function useActiveWorkoutBootstrap(
     // The screen shows the failure in place of the workout.
     meta: { handlesErrors: true },
     onSuccess: (data) => {
-      queryClient.setQueryData(ACTIVE_WORKOUT_QUERY_KEY, data);
+      setActiveWorkoutCache(queryClient, data);
     },
   });
 

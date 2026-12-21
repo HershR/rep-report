@@ -27,7 +27,10 @@ export function AddSavedExerciseSheet({
   onAddExercise,
 }: AddSavedExerciseSheetProps) {
   return (
-    <Sheet open={visible} onOpenChange={(open) => (!open ? onClose() : undefined)}>
+    <Sheet
+      open={visible}
+      onOpenChange={(open) => (!open ? onClose() : undefined)}
+    >
       <SheetContent>
         <SheetHeader>
           <SheetTitle>Add saved exercise</SheetTitle>

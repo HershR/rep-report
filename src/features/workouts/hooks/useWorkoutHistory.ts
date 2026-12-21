@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { useState } from "react";
 
 import { getCompletedWorkoutsByDate } from "@/features/workouts/repositories/workoutRepository";
+import { workoutKeys } from "@/features/workouts/queryKeys";
 import { useToday } from "@/hooks/useToday";
 
 function toDateKey(date: Date): string {
@@ -18,7 +19,7 @@ export function useWorkoutHistory() {
   const selectedDateKey = toDateKey(selectedDate);
 
   const historyQuery = useQuery({
-    queryKey: ["workout-history", selectedDateKey],
+    queryKey: workoutKeys.history(selectedDateKey),
     queryFn: () => getCompletedWorkoutsByDate(selectedDateKey),
   });
 

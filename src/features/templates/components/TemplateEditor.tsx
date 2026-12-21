@@ -19,13 +19,13 @@ import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import { AddSavedExerciseSheet } from "@/features/templates/components/AddSavedExerciseSheet";
 import { TemplateExerciseBlock } from "@/features/templates/components/TemplateExerciseBlock";
+import type { WorkoutTemplate } from "@/features/templates/types";
 import {
   templateEditorFormSchema,
   type TemplateEditorFormValues,
   type TemplateEditorSet,
   type TemplateEditorValue,
-  type WorkoutTemplate,
-} from "@/features/templates/types";
+} from "@/features/templates/utils/templateEditorForm";
 import type { Exercise } from "@/features/exercises/types";
 
 type TemplateEditorProps = {

@@ -4,7 +4,7 @@ import {
   templateDraftFromEditor,
   templateEditorSetSchema,
   type TemplateEditorValue,
-} from "@/features/templates/types";
+} from "@/features/templates/utils/templateEditorForm";
 
 function editorSet(repsText: string) {
   return {

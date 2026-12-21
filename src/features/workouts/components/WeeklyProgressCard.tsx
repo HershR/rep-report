@@ -1,6 +1,6 @@
 import { View } from "react-native";
 
-import { DeltaPill } from "@/components/DeltaPill";
+import { DeltaPill } from "@/components/common/DeltaPill";
 import { Text } from "@/components/ui/text";
 import { useToday } from "@/hooks/useToday";
 import { cn } from "@/lib/utils";

@@ -1,4 +1,4 @@
-import type { TrackingType } from "@/db/schema";
+import type { ExerciseSource, TrackingType } from "@/db/schema";
 
 export type ExerciseFilters = {
   query?: string;
@@ -9,8 +9,12 @@ export type ExerciseFilters = {
   limit?: number;
 };
 
-export type ExerciseSearchResult = {
-  id: string;
+/**
+ * A WGER exercise as search and the detail screen fetch it: no local id, no
+ * saved state. Whether it is saved comes from the local favorite-ids query
+ * (`useFavoriteWgerIds`), never from the remote result.
+ */
+export type RemoteExercise = {
   wgerExerciseId: number;
   name: string;
   description: string | null;
@@ -19,11 +23,10 @@ export type ExerciseSearchResult = {
   primaryMuscles: string[];
   secondaryMuscles: string[];
   imageUrl: string | null;
-  source: "wger";
   trackingType: TrackingType;
-  isFavorite: boolean;
 };
 
+/** An exercise row on the device: a saved or logged WGER exercise, or a custom one. */
 export type Exercise = {
   id: string;
   wgerExerciseId: number | null;
@@ -34,15 +37,29 @@ export type Exercise = {
   primaryMuscles: string[];
   secondaryMuscles: string[];
   imageUrl: string | null;
-  source: "wger" | "custom";
+  source: ExerciseSource;
   trackingType: TrackingType;
   isFavorite: boolean;
   createdAt: string;
   updatedAt: string;
 };
 
+/**
+ * What the exercise screen shows: the local row when there is one, otherwise
+ * WGER's copy. Tell them apart by `kind`, never by which fields are present.
+ */
+export type ExerciseDetail =
+  | ({ kind: "local" } & Exercise)
+  | ({ kind: "remote" } & RemoteExercise);
+
+/** One row of search results: the WGER exercise and whether it is saved. */
+export type ExerciseSearchRow = {
+  exercise: RemoteExercise;
+  isFavorite: boolean;
+};
+
 export type ExerciseSearchPage = {
-  items: ExerciseSearchResult[];
+  items: RemoteExercise[];
   total: number;
   nextPage: number | null;
   previousPage: number | null;

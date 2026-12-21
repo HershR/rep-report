@@ -4,12 +4,15 @@ import { View } from "react-native";
 import { Bar, CartesianChart } from "victory-native";
 
 import { EmptyState, ErrorState, LoadingState } from "@/components/common";
-import { DeltaPill } from "@/components/DeltaPill";
+import { DeltaPill } from "@/components/common/DeltaPill";
 import { Text } from "@/components/ui/text";
 import { hslStringToRgb } from "@/features/charts/color";
-import { WEEKLY_VOLUME_WEEKS, useWeeklyVolume } from "@/features/charts/hooks/useWeeklyVolume";
-import { useChartFont } from "@/features/charts/useChartFont";
-import { useAppSettings } from "@/features/profile/hooks/useAppSettings";
+import {
+  WEEKLY_VOLUME_WEEKS,
+  useWeeklyVolume,
+} from "@/features/charts/hooks/useWeeklyVolume";
+import { useChartFont } from "@/features/charts/hooks/useChartFont";
+import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
 import { THEME } from "@/lib/theme";
 import { toDisplayWeight } from "@/lib/units";
 
@@ -24,13 +27,19 @@ const BAR_RADIUS = { topLeft: 4, topRight: 4 };
  */
 export function WeeklyVolumeChart() {
   const { weightUnit } = useAppSettings();
-  const { weeks, previousTotalKg, isLoading, isError, refetch } = useWeeklyVolume();
+  const { weeks, previousTotalKg, isLoading, isError, refetch } =
+    useWeeklyVolume();
   const axisFont = useChartFont(10);
   const valueFont = useChartFont(11);
 
   if (isLoading) return <LoadingState />;
   if (isError) {
-    return <ErrorState title="Couldn't load your volume" onRetry={() => void refetch()} />;
+    return (
+      <ErrorState
+        title="Couldn't load your volume"
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   const lastIndex = weeks.length - 1;
@@ -62,7 +71,9 @@ export function WeeklyVolumeChart() {
   const weekLabel = (index: number) => {
     if (index === lastIndex) return "NOW";
     // Every other week, counting back from now, keeps the axis readable.
-    return (lastIndex - index) % 2 === 0 ? `W${getISOWeek(weeks[index].weekStart)}` : "";
+    return (lastIndex - index) % 2 === 0
+      ? `W${getISOWeek(weeks[index].weekStart)}`
+      : "";
   };
 
   return (
@@ -74,7 +85,9 @@ export function WeeklyVolumeChart() {
             <Text variant="hero" className="text-[34px]">
               {total.toLocaleString()}
             </Text>
-            <Text className="text-text-4 text-sm font-semibold">{weightUnit}</Text>
+            <Text className="text-text-4 text-sm font-semibold">
+              {weightUnit}
+            </Text>
           </View>
         </View>
         <DeltaPill
@@ -136,7 +149,9 @@ export function WeeklyVolumeChart() {
                   />
                   {valueFont && currentValue > 0 && currentPoint?.y != null ? (
                     <SkiaText
-                      x={currentPoint.x - valueFont.measureText(label).width / 2}
+                      x={
+                        currentPoint.x - valueFont.measureText(label).width / 2
+                      }
                       y={currentPoint.y - 6}
                       text={label}
                       font={valueFont}

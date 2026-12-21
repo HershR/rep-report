@@ -4,7 +4,7 @@ import { CartesianChart, Line } from "victory-native";
 
 import { Text } from "@/components/ui/text";
 import { hslStringToRgb } from "@/features/charts/color";
-import { useChartFont } from "@/features/charts/useChartFont";
+import { useChartFont } from "@/features/charts/hooks/useChartFont";
 import { THEME } from "@/lib/theme";
 
 export type ChartPoint = { t: number; value: number };

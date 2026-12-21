@@ -7,7 +7,10 @@ import {
   type FieldErrors,
 } from "react-hook-form";
 
-import { useWorkoutSession } from "@/features/workouts/hooks/useWorkoutSession";
+import {
+  useWorkoutSession,
+  useWorkoutSessionActions,
+} from "@/features/workouts/hooks/useWorkoutSession";
 import {
   workoutDetailFormSchema,
   type WorkoutDetailFormExercise,
@@ -77,15 +80,10 @@ export type CompletedWorkoutEditor = {
 export function useCompletedWorkoutEditor(
   sessionId: string | undefined,
 ): CompletedWorkoutEditor {
-  const {
-    workoutSession,
-    isLoading,
-    error,
-    refetch,
-    isSaving,
-    saveCompletedWorkout,
-    deleteWorkoutSession,
-  } = useWorkoutSession(sessionId);
+  const { workoutSession, isLoading, error, refetch } =
+    useWorkoutSession(sessionId);
+  const { isSaving, saveCompletedWorkout, deleteWorkoutSession } =
+    useWorkoutSessionActions(sessionId);
 
   const {
     control,

@@ -5,15 +5,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
+import { useRestTimer } from "@/features/workouts/hooks/useRestTimer";
 
 type RestTimerBarProps = {
-  isResting: boolean;
-  remainingSeconds: number;
-  totalSeconds: number;
+  /** What "Start rest" starts. */
   defaultSeconds: number;
-  onStart: (seconds: number) => void;
-  onAddTime: (deltaSeconds: number) => void;
-  onSkip: () => void;
 };
 
 /** M:SS (minutes unpadded, seconds padded) — reads naturally for a short rest. */
@@ -24,16 +20,21 @@ function formatRest(seconds: number): string {
   return `${minutes}:${String(remaining).padStart(2, "0")}`;
 }
 
-export function RestTimerBar({
-  isResting,
-  remainingSeconds,
-  totalSeconds,
-  defaultSeconds,
-  onStart,
-  onAddTime,
-  onSkip,
-}: RestTimerBarProps) {
+/**
+ * The rest countdown above the live workout's footer. It subscribes to the
+ * shared rest timer itself, so its once-a-second tick re-renders only this bar,
+ * not the workout screen around it.
+ */
+export function RestTimerBar({ defaultSeconds }: RestTimerBarProps) {
   const insets = useSafeAreaInsets();
+  const {
+    isResting,
+    remainingSeconds,
+    totalSeconds,
+    startRest,
+    addTime,
+    skipRest,
+  } = useRestTimer();
   const ratio =
     totalSeconds > 0
       ? Math.min(1, Math.max(0, remainingSeconds / totalSeconds))
@@ -56,27 +57,26 @@ export function RestTimerBar({
           <View className="flex-row items-center gap-2">
             <View className="flex-row items-center gap-2">
               <Icon as={Timer} className="text-primary size-5" />
-              <Text variant="numeral" className="text-[22px]">{formatRest(remainingSeconds)}</Text>
+              <Text variant="numeral" className="text-[22px]">
+                {formatRest(remainingSeconds)}
+              </Text>
             </View>
 
             <View className="ml-auto flex-row items-center gap-2">
-              <Button variant="outline" size="sm" onPress={() => onAddTime(-15)}>
+              <Button variant="outline" size="sm" onPress={() => addTime(-15)}>
                 <Text>-15s</Text>
               </Button>
-              <Button variant="outline" size="sm" onPress={() => onAddTime(15)}>
+              <Button variant="outline" size="sm" onPress={() => addTime(15)}>
                 <Text>+15s</Text>
               </Button>
-              <Button variant="ghost" size="sm" onPress={onSkip}>
+              <Button variant="ghost" size="sm" onPress={skipRest}>
                 <Text>Skip</Text>
               </Button>
             </View>
           </View>
         </View>
       ) : (
-        <Button
-          variant="outline"
-          onPress={() => onStart(defaultSeconds)}
-        >
+        <Button variant="outline" onPress={() => startRest(defaultSeconds)}>
           <Icon as={Timer} className="text-primary size-5" />
           <Text>{`Start rest · ${formatRest(defaultSeconds)}`}</Text>
         </Button>

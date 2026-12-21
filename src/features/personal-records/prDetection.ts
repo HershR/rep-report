@@ -2,11 +2,8 @@ import { isDurationTracked } from "@/features/exercises/tracking";
 import { detectSetPr, type PrSet } from "@/features/personal-records/prRules";
 import { getExercisePersonalRecords } from "@/features/personal-records/repositories/personalRecordsRepository";
 import type { SetPrResult } from "@/features/personal-records/types";
-import type {
-  WorkoutSessionDetails,
-  WorkoutSessionExerciseWithDetails,
-  WorkoutSessionSet,
-} from "@/features/workouts/types";
+import type { WorkoutSessionDetails } from "@/features/workouts/types";
+import { findSetLocation } from "@/features/workouts/utils/findSet";
 
 /**
  * Determines whether a just-completed set is a new personal record for its
@@ -23,17 +20,9 @@ export async function checkSetPersonalRecord(
   session: WorkoutSessionDetails,
   setId: string,
 ): Promise<SetPrResult | null> {
-  let targetExercise: WorkoutSessionExerciseWithDetails | undefined;
-  let targetSet: WorkoutSessionSet | undefined;
-  for (const exercise of session.exercises) {
-    const found = exercise.sets.find((set) => set.id === setId);
-    if (found) {
-      targetExercise = exercise;
-      targetSet = found;
-      break;
-    }
-  }
-  if (!targetExercise || !targetSet) return null;
+  const location = findSetLocation(session.exercises, setId);
+  if (!location) return null;
+  const { exercise: targetExercise, set: targetSet } = location;
 
   // Records are computed from working sets only; a warmup that out-reps them
   // would otherwise fire a toast the Records screen then contradicts.

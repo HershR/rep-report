@@ -1,10 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import {
-  invalidateTemplateQueries,
-  TEMPLATE_LIST_QUERY_KEY,
-  TEMPLATE_SUMMARIES_QUERY_KEY,
-} from "@/features/templates/hooks/templateQueryKeys";
+import { invalidateTemplateQueries } from "@/features/templates/hooks/invalidateTemplateQueries";
+import { templateKeys } from "@/features/templates/queryKeys";
 import {
   deleteWorkoutTemplate,
   getTemplateSummaries,
@@ -32,9 +29,8 @@ export function useDeleteWorkoutTemplate() {
 
 /** Every template with its exercises and target sets, for the Saved tab. */
 export function useWorkoutTemplates() {
-  const deletion = useDeleteWorkoutTemplate();
   const templatesQuery = useQuery({
-    queryKey: TEMPLATE_LIST_QUERY_KEY,
+    queryKey: templateKeys.list(),
     queryFn: getWorkoutTemplates,
   });
 
@@ -43,7 +39,6 @@ export function useWorkoutTemplates() {
     isLoading: templatesQuery.isLoading,
     error: templatesQuery.error ?? null,
     refetch: templatesQuery.refetch,
-    ...deletion,
   };
 }
 
@@ -53,7 +48,7 @@ export function useWorkoutTemplates() {
  */
 export function useTemplateSummaries() {
   const summariesQuery = useQuery({
-    queryKey: TEMPLATE_SUMMARIES_QUERY_KEY,
+    queryKey: templateKeys.summaries(),
     queryFn: getTemplateSummaries,
   });
 

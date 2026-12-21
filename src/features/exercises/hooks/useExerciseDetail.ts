@@ -1,52 +1,62 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { exerciseKeys } from "@/features/exercises/queryKeys";
 import {
   getExerciseById,
   getExerciseByWgerId,
 } from "@/features/exercises/repositories/exerciseRepository";
-import type {
-  Exercise,
-  ExerciseSearchResult,
-} from "@/features/exercises/types";
+import type { ExerciseDetail } from "@/features/exercises/types";
+import { localExerciseIdOf } from "@/features/exercises/utils/exerciseDetail";
 import {
   getWgerExerciseById,
   shouldRetryWgerRequest,
   WGER_GC_TIME_MS,
   WGER_STALE_TIME_MS,
   WgerUnavailableError,
+  wgerRetryDelay,
 } from "@/services/wger/client";
 
 export type ExerciseDetailSource = "local" | "wger";
-export type ExerciseDetail = Exercise | ExerciseSearchResult;
+
+async function fetchExerciseDetail(
+  source: ExerciseDetailSource,
+  exerciseId: string,
+  signal: AbortSignal,
+): Promise<ExerciseDetail | null> {
+  if (source === "local") {
+    const local = await getExerciseById(exerciseId);
+    return local ? { kind: "local", ...local } : null;
+  }
+  const wgerId = Number(exerciseId);
+  if (!Number.isInteger(wgerId)) return null;
+  const local = await getExerciseByWgerId(wgerId);
+  if (local) return { kind: "local", ...local };
+  const remote = await getWgerExerciseById(wgerId, { signal });
+  return { kind: "remote", ...remote };
+}
 
 /**
  * One exercise for the detail screen: a local row by id, or a WGER exercise by
  * its WGER id - preferring the local copy when there is one, since it opens
- * offline, carries the right favorite state and, having a local id, unlocks
- * records and charts. Only an exercise never saved or logged needs the network.
+ * offline and, having a local id, unlocks records and charts. Only an exercise
+ * never saved or logged needs the network.
  */
 export function useExerciseDetail(
   source: ExerciseDetailSource,
   exerciseId: string | undefined,
 ) {
   const query = useQuery({
-    queryKey: ["exercise-detail", source, exerciseId],
+    queryKey: exerciseKeys.detail(source, exerciseId),
     enabled: Boolean(exerciseId),
-    queryFn: async ({ signal }): Promise<ExerciseDetail | null> => {
-      if (!exerciseId) return null;
-      if (source === "local") return getExerciseById(exerciseId);
-      const wgerId = Number(exerciseId);
-      if (!Number.isInteger(wgerId)) return null;
-      const local = await getExerciseByWgerId(wgerId);
-      if (local) return local;
-      return getWgerExerciseById(wgerId, { signal });
-    },
+    queryFn: ({ signal }) =>
+      exerciseId ? fetchExerciseDetail(source, exerciseId, signal) : null,
     // Only a WGER id can reach the network; a local read keeps the app-wide
     // defaults. Saving the exercise invalidates this key, so a long staleTime
     // never hides the local copy that unlocks records and charts.
     ...(source === "wger"
       ? {
           retry: shouldRetryWgerRequest,
+          retryDelay: wgerRetryDelay,
           staleTime: WGER_STALE_TIME_MS,
           gcTime: WGER_GC_TIME_MS,
         }
@@ -61,33 +71,12 @@ export function useExerciseDetail(
      * charts all hang off it - gating them on the `source` route param instead
      * hid them for any saved exercise opened from Search.
      */
-    localExerciseId: exercise && "createdAt" in exercise ? exercise.id : null,
+    localExerciseId: localExerciseIdOf(exercise),
     isLoading: query.isLoading,
     isError: query.isError,
     isUnavailable: query.error instanceof WgerUnavailableError,
     refetch: () => {
       void query.refetch();
     },
-  };
-}
-
-/** The WGER snapshot saving needs, or null for a custom exercise. */
-export function toWgerSnapshot(
-  exercise: ExerciseDetail,
-): ExerciseSearchResult | null {
-  if (exercise.wgerExerciseId === null) return null;
-  return {
-    id: String(exercise.wgerExerciseId),
-    wgerExerciseId: exercise.wgerExerciseId,
-    name: exercise.name,
-    description: exercise.description,
-    category: exercise.category,
-    equipment: exercise.equipment,
-    primaryMuscles: exercise.primaryMuscles,
-    secondaryMuscles: exercise.secondaryMuscles,
-    imageUrl: exercise.imageUrl,
-    source: "wger",
-    trackingType: exercise.trackingType,
-    isFavorite: true,
   };
 }

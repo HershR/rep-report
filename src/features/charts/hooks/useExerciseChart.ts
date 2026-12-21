@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { subMonths } from "date-fns";
 
+import { chartKeys } from "@/features/charts/queryKeys";
 import { getExerciseSessionSeries } from "@/features/personal-records/repositories/personalRecordsRepository";
 import { useToday } from "@/hooks/useToday";
 
@@ -12,7 +13,7 @@ import { useToday } from "@/hooks/useToday";
 export function useExerciseChart(exerciseId?: string) {
   const today = useToday().getTime();
   return useQuery({
-    queryKey: ["exercise-chart", exerciseId, today],
+    queryKey: chartKeys.exercise(exerciseId, today),
     enabled: Boolean(exerciseId),
     queryFn: () =>
       getExerciseSessionSeries(exerciseId as string, {

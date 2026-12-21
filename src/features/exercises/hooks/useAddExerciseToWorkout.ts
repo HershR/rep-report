@@ -2,12 +2,16 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { toast } from "sonner-native";
 
+import { useToggleFavorite } from "@/features/exercises/hooks/useToggleFavorite";
+import type { ExerciseDetail } from "@/features/exercises/types";
 import {
-  toWgerSnapshot,
-  type ExerciseDetail,
-} from "@/features/exercises/hooks/useExerciseDetail";
-import { useFavoriteExercises } from "@/features/exercises/hooks/useFavoriteExercises";
-import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
+  localExerciseIdOf,
+  toRemoteExercise,
+} from "@/features/exercises/utils/exerciseDetail";
+import {
+  useActiveWorkoutActions,
+  useActiveWorkoutQuery,
+} from "@/features/workouts/hooks/useActiveWorkout";
 
 /**
  * "Add to workout" from an exercise's detail screen: adds it to the workout in
@@ -19,27 +23,20 @@ import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
  */
 export function useAddExerciseToWorkout() {
   const router = useRouter();
-  const {
-    activeWorkout,
-    isLoaded,
-    startWorkout,
-    addExerciseToWorkout,
-    isSaving,
-  } = useActiveWorkout();
-  const { saveFavoriteExercise } = useFavoriteExercises();
+  const { activeWorkout, isLoaded } = useActiveWorkoutQuery();
+  const { startWorkout, addExerciseToWorkout, isSaving } =
+    useActiveWorkoutActions();
+  const { saveFavorite } = useToggleFavorite();
   const [isAdding, setIsAdding] = useState(false);
   const hasActiveWorkout = activeWorkout?.status === "active";
 
-  const addOrStart = async (
-    exercise: ExerciseDetail,
-    localExerciseId: string | null,
-  ): Promise<void> => {
-    let localId = localExerciseId;
+  const addOrStart = async (exercise: ExerciseDetail): Promise<void> => {
+    let localId = localExerciseIdOf(exercise);
     let didSave = false;
 
-    const snapshot = toWgerSnapshot(exercise);
-    if (!localId && snapshot) {
-      const saved = await saveFavoriteExercise(snapshot);
+    const remote = toRemoteExercise(exercise);
+    if (!localId && remote) {
+      const saved = await saveFavorite(remote);
       localId = saved.id;
       didSave = true;
     }
@@ -70,16 +67,13 @@ export function useAddExerciseToWorkout() {
     }
   };
 
-  const addToWorkout = async (
-    exercise: ExerciseDetail,
-    localExerciseId: string | null,
-  ): Promise<void> => {
+  const addToWorkout = async (exercise: ExerciseDetail): Promise<void> => {
     // Until the active-workout lookup answers, "no workout" can't be told from
     // "not loaded yet", and this would start a workout instead of adding.
     if (!isLoaded || isAdding) return;
     setIsAdding(true);
     try {
-      await addOrStart(exercise, localExerciseId);
+      await addOrStart(exercise);
     } catch {
       // Each step is a mutation, so the global mutation toast has already
       // reported the failure; stay on this screen.

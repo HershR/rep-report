@@ -4,15 +4,10 @@ import { useState } from "react";
 import { toast } from "sonner-native";
 
 import { ListRow } from "@/components/common";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Text } from "@/components/ui/text";
-import {
-  clearDemoData,
-  isDemoDataSeeded,
-  seedDemoData,
-} from "@/db/devSeed";
-
-const SEEDED_QUERY_KEY = ["demo-data-seeded"] as const;
+import { clearDemoData, isDemoDataSeeded, seedDemoData } from "@/db/devSeed";
+import { settingsKeys } from "@/features/settings/queryKeys";
 
 /**
  * Dev-only tools, rendered from `settings.tsx` behind `__DEV__`. Fills the
@@ -26,7 +21,7 @@ function DeveloperSection() {
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
   const seededQuery = useQuery({
-    queryKey: SEEDED_QUERY_KEY,
+    queryKey: settingsKeys.demoDataSeeded(),
     queryFn: isDemoDataSeeded,
   });
   const isSeeded = seededQuery.data ?? false;

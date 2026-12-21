@@ -31,14 +31,23 @@ import { NAV_THEME, THEME } from "@/lib/theme";
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin";
 import { sqlite } from "@/db/client";
 import { ErrorState } from "@/components/common";
-import { appSettingsQueryOptions } from "@/features/profile/hooks/useAppSettings";
+import { appSettingsQueryOptions } from "@/features/settings/hooks/useAppSettings";
 import { useProfile } from "@/features/profile/hooks/useProfile";
 import { configureRestTimerNotifications } from "@/features/workouts/restTimer/restTimerNotifications";
-import { isRestHandledInApp } from "@/features/workouts/restTimer/restTimerStore";
+import { announceRestComplete } from "@/features/workouts/restTimer/announceRestComplete";
+import {
+  isRestHandledInApp,
+  onRestComplete,
+} from "@/features/workouts/restTimer/restTimerStore";
 
 SplashScreen.preventAutoHideAsync().catch(() => {
   // already hidden; nothing to do
 });
+
+// The rest timer store decides when a rest's end must be announced in-app;
+// this is how (toast + haptic). Registered at module load, before the store's
+// ticker can first fire, so no end is missed.
+onRestComplete(announceRestComplete);
 
 /**
  * The app is dark only. NativeWind still needs the scheme pinned so `dark:`
