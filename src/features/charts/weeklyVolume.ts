@@ -25,6 +25,25 @@ export function weeklyVolumeSince(now: Date, weekCount: number): Date {
 }
 
 /**
+ * Whether the user's history reaches back to the start of the weeks before
+ * `bucketByWeek`'s window, so the two windows can be compared. Someone who
+ * started partway through those weeks would have their first few weeks set
+ * against a full window, and the trend would show a gain that only reflects
+ * when they started using the app.
+ */
+export function coversPreviousWindow(
+  firstWorkoutAt: Date | null,
+  now: Date,
+  weekCount: number,
+): boolean {
+  return (
+    firstWorkoutAt !== null &&
+    mondayOf(firstWorkoutAt).getTime() <=
+      weeklyVolumeSince(now, weekCount).getTime()
+  );
+}
+
+/**
  * Buckets per-day volume into Monday-start weeks. Week boundaries come from
  * date-fns calendar arithmetic on local dates, never fixed 7-day millisecond
  * steps, so a daylight-saving change can't shift a session into the wrong week.

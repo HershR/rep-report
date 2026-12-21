@@ -1,5 +1,6 @@
 import {
   bucketByWeek,
+  coversPreviousWindow,
   weeklyVolumeSince,
 } from "@/features/charts/weeklyVolume";
 
@@ -105,5 +106,28 @@ describe("bucketByWeek", () => {
     expect(weeks).toHaveLength(4);
     expect(weeks.every((week) => week.volumeKg === 0)).toBe(true);
     expect(previousTotalKg).toBe(0);
+  });
+});
+
+describe("coversPreviousWindow", () => {
+  const now = new Date(2026, 0, 14, 12); // Wednesday 14 Jan 2026
+  // With two weeks per window the earlier one starts Monday 22 Dec.
+  const covers = (firstWorkoutAt: Date | null) =>
+    coversPreviousWindow(firstWorkoutAt, now, 2);
+
+  test("no workouts: nothing to compare", () => {
+    expect(covers(null)).toBe(false);
+  });
+
+  test("history from before the earlier window, or within its first week, covers it", () => {
+    expect(covers(new Date(2025, 10, 3, 18))).toBe(true);
+    expect(covers(new Date(2025, 11, 22, 0, 0))).toBe(true);
+    // Sunday night of that first week still counts as that week.
+    expect(covers(new Date(2025, 11, 28, 23, 59))).toBe(true);
+  });
+
+  test("a first workout after the earlier window's first week doesn't", () => {
+    expect(covers(new Date(2025, 11, 29, 0, 0))).toBe(false);
+    expect(covers(new Date(2026, 0, 13, 18))).toBe(false);
   });
 });
