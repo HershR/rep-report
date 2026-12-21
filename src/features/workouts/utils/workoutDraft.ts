@@ -100,7 +100,7 @@ export function addDraftSet(
       weight: null,
       durationSeconds: null,
       distance: null,
-      isCompleted: 0,
+      isCompleted: false,
       setType: "normal",
       createdAt: now,
       updatedAt: now,
@@ -133,7 +133,7 @@ export function updateDraftSet(
             : {}),
           ...(patch.distance !== undefined ? { distance: patch.distance } : {}),
           ...(patch.isCompleted !== undefined
-            ? { isCompleted: patch.isCompleted ? 1 : 0 }
+            ? { isCompleted: patch.isCompleted }
             : {}),
         };
         changed =
@@ -179,7 +179,7 @@ export function toCompletedWorkoutDraft(
         weight: set.weight,
         durationSeconds: set.durationSeconds,
         distance: set.distance,
-        isCompleted: set.isCompleted === 1,
+        isCompleted: set.isCompleted,
         setType: set.setType,
       })),
     })),

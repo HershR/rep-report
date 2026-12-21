@@ -46,7 +46,7 @@ export async function checkSetPersonalRecord(
     if (exercise.exerciseId !== targetExercise.exerciseId) continue;
     for (const set of exercise.sets) {
       if (set.id === setId) continue;
-      if (set.isCompleted !== 1) continue;
+      if (!set.isCompleted) continue;
       if (set.setType === "warmup") continue;
       sessionSets.push({ weight: set.weight, reps: set.reps });
     }

@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import type { WorkoutTemplate } from "@/features/templates/types";
-import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate";
+import {
+  countTemplate,
+  summarizeTemplate,
+} from "@/features/templates/utils/summarizeTemplate";
 
 type TemplateCardProps = {
   template: WorkoutTemplate;
@@ -41,7 +44,9 @@ export function TemplateCard({
           <Text variant="itemTitle" className="text-[16px]" numberOfLines={1}>
             {template.name}
           </Text>
-          <Text variant="microLabel">{summarizeTemplate(template)}</Text>
+          <Text variant="microLabel">
+            {summarizeTemplate(countTemplate(template))}
+          </Text>
         </Pressable>
         <Button
           variant="ghost"

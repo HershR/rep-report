@@ -6,6 +6,7 @@ import m0001 from './0001_silky_jack_power.sql';
 import m0002 from './0002_sleepy_inhumans.sql';
 import m0003 from './0003_cool_malcolm_colcord.sql';
 import m0004 from './0004_many_warbird.sql';
+import m0005 from './0005_sturdy_master_mold.sql';
 
   export default {
     journal,
@@ -14,7 +15,8 @@ import m0004 from './0004_many_warbird.sql';
 m0001,
 m0002,
 m0003,
-m0004
+m0004,
+m0005
     }
   }
   

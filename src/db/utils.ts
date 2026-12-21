@@ -25,3 +25,14 @@ export function chunk<T>(rows: T[], size: number = INSERT_BATCH_ROWS): T[][] {
   }
   return batches;
 }
+
+/** Rows grouped by key, each group in the rows' order. */
+export function groupBy<T, K>(rows: T[], key: (row: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const row of rows) {
+    const group = groups.get(key(row));
+    if (group) group.push(row);
+    else groups.set(key(row), [row]);
+  }
+  return groups;
+}

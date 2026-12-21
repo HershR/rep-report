@@ -54,7 +54,7 @@ export function WorkoutExerciseBlock({
 }: WorkoutExerciseBlockProps) {
   // First set not yet ticked - highlighted so you never lose your place.
   const currentSetIndex = workoutExercise.sets.findIndex(
-    (workoutSet) => workoutSet.isCompleted !== 1,
+    (workoutSet) => !workoutSet.isCompleted,
   );
   const router = useRouter();
   const showDuration = isDurationTracked(workoutExercise.exercise.trackingType);

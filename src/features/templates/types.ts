@@ -39,6 +39,18 @@ export type WorkoutTemplate = {
   exercises: WorkoutTemplateExercise[];
 };
 
+/** How much a template holds: what its one-line summary shows. */
+export type TemplateCounts = {
+  exerciseCount: number;
+  setCount: number;
+};
+
+/** A template as the Home shortcuts and the start sheet list it. */
+export type WorkoutTemplateSummary = TemplateCounts & {
+  id: string;
+  name: string;
+};
+
 /** A template as the editor saves it: plain numbers, in display order. */
 export type WorkoutTemplateDraft = {
   name: string;

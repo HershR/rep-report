@@ -63,7 +63,7 @@ export function WorkoutEditor({
 
   const requestDeleteSet = (setId: string) => {
     const logged = exercises.some((exercise) =>
-      exercise.sets.some((set) => set.id === setId && set.isCompleted === 1),
+      exercise.sets.some((set) => set.id === setId && set.isCompleted),
     );
     if (confirmDeletes && logged) setPendingDelete({ kind: "set", setId });
     else actions.deleteSet(setId);
@@ -72,7 +72,7 @@ export function WorkoutEditor({
   const requestRemoveExercise = (id: string) => {
     const exercise = exercises.find((item) => item.id === id);
     const loggedSets =
-      exercise?.sets.filter((set) => set.isCompleted === 1).length ?? 0;
+      exercise?.sets.filter((set) => set.isCompleted).length ?? 0;
     if (confirmDeletes && exercise && loggedSets > 0) {
       setPendingDelete({
         kind: "exercise",

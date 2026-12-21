@@ -95,6 +95,7 @@ describe("readMigrations", () => {
       "0002_sleepy_inhumans",
       "0003_cool_malcolm_colcord",
       "0004_many_warbird",
+      "0005_sturdy_master_mold",
     ]);
     // Strictly increasing `when`, or the "newer than last applied" filter skips some.
     const millis = migrations.map((m) => m.folderMillis);
@@ -184,7 +185,7 @@ describe("runMigrations", () => {
       [T, T],
     );
     executor.run(
-      `INSERT INTO measurements (id, measurement_type, value, unit, measured_at, created_at, updated_at) VALUES ('m-lb', 'bodyweight', 200, 'lb', ?, ?, ?), ('m-in', 'waist', 30, 'in', ?, ?, ?), ('m-kg', 'bodyweight', 80, 'kg', ?, ?, ?)`,
+      `INSERT INTO measurements (id, measurement_type, value, unit, measured_at, created_at, updated_at) VALUES ('m-lb', 'weight', 200, 'lb', ?, ?, ?), ('m-in', 'waist', 30, 'in', ?, ?, ?), ('m-kg', 'weight', 80, 'kg', ?, ?, ?)`,
       [T, T, T, T, T, T, T, T, T],
     );
 
@@ -200,22 +201,18 @@ describe("runMigrations", () => {
       "set-s-new-active-1",
     ]);
     expect(ids(executor, "exercises")).toEqual(["ex-1"]);
-    // ... and stores measurements canonically.
-    const measurements = executor.all<{ id: string; value: number; unit: string }>(
-      "SELECT id, value, unit FROM measurements ORDER BY id",
+    // ... and stores measurements canonically (0005 then drops the unit column).
+    const measurements = executor.all<{ id: string; value: number }>(
+      "SELECT id, value FROM measurements ORDER BY id",
     );
-    expect(measurements.map((m) => [m.id, m.unit])).toEqual([
-      ["m-in", "cm"],
-      ["m-kg", "kg"],
-      ["m-lb", "kg"],
-    ]);
+    expect(measurements.map((m) => m.id)).toEqual(["m-in", "m-kg", "m-lb"]);
     expect(measurements[0].value).toBeCloseTo(76.2, 10);
     expect(measurements[1].value).toBe(80);
     expect(measurements[2].value).toBeCloseTo(90.718474, 10);
-    // 0002's defaults reached the existing settings row.
+    // 0002's defaults reached the existing settings row, which 0005 re-keys.
     expect(
-      executor.all("SELECT rest_timer_enabled, rest_timer_default_seconds FROM app_settings"),
-    ).toEqual([{ rest_timer_enabled: 1, rest_timer_default_seconds: 90 }]);
+      executor.all("SELECT id, rest_timer_enabled, rest_timer_default_seconds FROM app_settings"),
+    ).toEqual([{ id: "singleton", rest_timer_enabled: 1, rest_timer_default_seconds: 90 }]);
     expect(executor.all("PRAGMA foreign_key_check")).toEqual([]);
     expect(foreignKeysEnabled(executor)).toBe(1);
   });

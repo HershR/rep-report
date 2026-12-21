@@ -15,11 +15,12 @@ import { Icon } from "@/components/ui/icon";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import { useProfile } from "@/features/profile/hooks/useProfile";
-import { useWorkoutTemplates } from "@/features/templates/hooks/useWorkoutTemplates";
+import { useTemplateSummaries } from "@/features/templates/hooks/useWorkoutTemplates";
 import { summarizeTemplate } from "@/features/templates/utils/summarizeTemplate";
 import { templateMarker } from "@/features/templates/utils/templateMarker";
 import { WeeklyProgressCard } from "@/features/workouts/components/WeeklyProgressCard";
 import { useStartWorkout } from "@/features/workouts/hooks/useStartWorkout";
+import { useToday } from "@/hooks/useToday";
 
 const WEEKDAY_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "long",
@@ -29,11 +30,13 @@ const WEEKDAY_FORMAT: Intl.DateTimeFormatOptions = {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { templates, isLoading: templatesLoading } = useWorkoutTemplates();
+  const { templates, isLoading: templatesLoading } = useTemplateSummaries();
   const { profile } = useProfile();
   const startWorkout = useStartWorkout();
 
-  const today = new Date()
+  // useToday rather than `new Date()`, so the date moves on at midnight and on
+  // return to the app even when nothing else re-renders this screen.
+  const today = useToday()
     .toLocaleDateString(undefined, WEEKDAY_FORMAT)
     .toUpperCase();
 

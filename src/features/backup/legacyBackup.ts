@@ -6,7 +6,6 @@ import {
   EXERCISE_SOURCES,
   HEIGHT_UNITS,
   SET_TYPES,
-  THEME_MODES,
   WEIGHT_UNITS,
   WORKOUT_SESSION_STATUSES,
 } from "@/db/schema";
@@ -32,6 +31,8 @@ export const BACKUP_FORMAT = "rep-report-backup";
 export const BACKUP_VERSION = 1;
 /** The only schema v1 backups were ever written at. */
 export const LEGACY_MIGRATION_TAG = "0003_cool_malcolm_colcord";
+/** `app_settings.theme_mode` existed until 0005 (the app is dark-only). */
+const LEGACY_THEME_MODES = ["system", "light", "dark"] as const;
 
 const id = z.string().min(1);
 const isoText = z.string().min(1);
@@ -142,7 +143,7 @@ const appSettingsRow = z.object({
   weightUnit: z.enum(WEIGHT_UNITS),
   distanceUnit: z.enum(DISTANCE_UNITS),
   heightUnit: z.enum(HEIGHT_UNITS),
-  themeMode: z.enum(THEME_MODES),
+  themeMode: z.enum(LEGACY_THEME_MODES),
   restTimerEnabled: flag,
   restTimerDefaultSeconds: int.min(0),
   ...timestamps,

@@ -13,7 +13,7 @@ function exerciseWithSets(
     id: string;
     reps: number | null;
     weight: number | null;
-    isCompleted: number;
+    isCompleted: boolean;
   }[],
 ): WorkoutSessionExerciseWithDetails {
   return {
@@ -43,8 +43,8 @@ function exerciseWithSets(
 
 const exercises = [
   exerciseWithSets([
-    { id: "a", reps: 5, weight: 60, isCompleted: 1 },
-    { id: "b", reps: null, weight: null, isCompleted: 0 },
+    { id: "a", reps: 5, weight: 60, isCompleted: true },
+    { id: "b", reps: null, weight: null, isCompleted: false },
   ]),
 ];
 

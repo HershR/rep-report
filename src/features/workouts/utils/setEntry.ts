@@ -61,7 +61,7 @@ export function buildSetEntryTarget(
       setNumber: index + 1,
       setCount: exercise.sets.length,
       field,
-      mode: workoutSet.isCompleted === 1 ? "edit" : "log",
+      mode: workoutSet.isCompleted ? "edit" : "log",
       reps: repsToText(workoutSet.reps),
       weight: weightToText(workoutSet.weight, weightUnit),
       weightKg: workoutSet.weight,

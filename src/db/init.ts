@@ -2,7 +2,7 @@ import { sqlite } from "@/db/client";
 import { createExpoExecutor } from "@/db/expoExecutor";
 import { readMigrations, runMigrations } from "@/db/migrate";
 import migrations from "@/db/migrations/migrations.js";
-import { seedDefaultAppSettings } from "@/db/seed";
+import { insertDefaultAppSettings } from "@/db/seed";
 
 const expoExecutor = createExpoExecutor(sqlite);
 
@@ -32,7 +32,7 @@ export function initializeDatabase(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       runAppMigrations();
-      await seedDefaultAppSettings();
+      insertDefaultAppSettings();
     })().catch((error: unknown) => {
       initPromise = null;
       throw error;

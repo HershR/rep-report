@@ -5,7 +5,7 @@ import {
 } from "@/features/workouts/setMetrics";
 
 type TestSet = {
-  isCompleted: number;
+  isCompleted: boolean;
   setType: "normal" | "warmup" | "drop" | "failure";
   reps: number | null;
   weight: number | null;
@@ -13,7 +13,7 @@ type TestSet = {
 
 function set(overrides: Partial<TestSet> = {}): TestSet {
   return {
-    isCompleted: 1,
+    isCompleted: true,
     setType: "normal",
     reps: 5,
     weight: 100,
@@ -30,7 +30,7 @@ describe("isWorkingSet", () => {
 
   test("warm-ups and unticked sets are not", () => {
     expect(isWorkingSet(set({ setType: "warmup" }))).toBe(false);
-    expect(isWorkingSet(set({ isCompleted: 0 }))).toBe(false);
+    expect(isWorkingSet(set({ isCompleted: false }))).toBe(false);
   });
 });
 
@@ -41,7 +41,7 @@ describe("setVolumeKg", () => {
 
   test("0 for warm-ups, unticked sets and missing values", () => {
     expect(setVolumeKg(set({ setType: "warmup" }))).toBe(0);
-    expect(setVolumeKg(set({ isCompleted: 0 }))).toBe(0);
+    expect(setVolumeKg(set({ isCompleted: false }))).toBe(0);
     expect(setVolumeKg(set({ reps: null }))).toBe(0);
     expect(setVolumeKg(set({ weight: null }))).toBe(0);
   });
@@ -54,7 +54,7 @@ describe("summarizeWorkoutSets", () => {
         sets: [
           set({ setType: "warmup", reps: 10, weight: 20 }),
           set({ reps: 5, weight: 100 }),
-          set({ isCompleted: 0, reps: 5, weight: 100 }),
+          set({ isCompleted: false, reps: 5, weight: 100 }),
         ],
       },
       { sets: [set({ reps: 10, weight: 50 })] },

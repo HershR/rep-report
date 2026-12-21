@@ -155,7 +155,6 @@ export type DemoMeasurementPlan = {
   id: string;
   measurementType: "weight" | "height";
   value: number;
-  unit: "kg" | "cm";
   measuredAt: string;
 };
 
@@ -344,7 +343,6 @@ function buildMeasurements(now: Date): DemoMeasurementPlan[] {
       id: `demo-weight-${pad(weekIndex)}`,
       measurementType: "weight",
       value: toMetricWeight(lb, "lb"),
-      unit: "kg",
       measuredAt: measuredAt.toISOString(),
     });
   });
@@ -356,7 +354,6 @@ function buildMeasurements(now: Date): DemoMeasurementPlan[] {
       id: `demo-height-${pad(index)}`,
       measurementType: "height",
       value: toMetricHeight(HEIGHT_IN, "in"),
-      unit: "cm",
       measuredAt: morningOfWeek(weekIndex).toISOString(),
     });
   });

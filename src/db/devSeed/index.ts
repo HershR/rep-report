@@ -29,11 +29,11 @@ import { saveFavoriteExercise } from "@/features/exercises/repositories/exercise
  * 1. Sessions, sets, templates and measurements are written with raw drizzle
  *    rather than through the feature repositories. The repositories hardcode
  *    `nowUtc()` for `startedAt`/`createdAt`/`updatedAt` — there is no way to
- *    backdate through them — and `addSetToWorkout` re-hydrates the whole
- *    session graph on every call, which would be thousands of queries for the
- *    ~400 rows seeded here. `src/db/` is where this codebase already keeps its
- *    raw-drizzle seeding (see `seed.ts`), and nothing in `src/features/`
- *    imports this module.
+ *    backdate through them — and they write one row per call, which would be
+ *    hundreds of statements (and guards that only accept the workout in
+ *    progress) for the ~400 rows seeded here. `src/db/` is where this
+ *    codebase already keeps its raw-drizzle seeding (see `seed.ts`), and
+ *    nothing in `src/features/` imports this module.
  *
  * 2. Exercises are the exception: they go through `saveFavoriteExercise`,
  *    which already upserts on the unique `wger_exercise_id` index *and*
@@ -237,7 +237,7 @@ function buildRows(
           weight: set.weightKg,
           durationSeconds: null,
           distance: null,
-          isCompleted: 1,
+          isCompleted: true,
           setType: set.setType,
           createdAt: session.startedAt,
           updatedAt: session.completedAt,
@@ -251,7 +251,6 @@ function buildRows(
       id: measurement.id,
       measurementType: measurement.measurementType,
       value: measurement.value,
-      unit: measurement.unit,
       measuredAt: measurement.measuredAt,
       notes: null,
       createdAt: measurement.measuredAt,

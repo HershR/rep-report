@@ -11,7 +11,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Text } from "@/components/ui/text";
-import type { Measurement } from "@/db/schema";
+import type { Measurement } from "@/features/measurements/types";
 import { MeasurementFields } from "@/features/measurements/components/MeasurementFields";
 import {
   draftFromValue,

@@ -10,6 +10,9 @@ import type { ExerciseSearchResult } from "@/features/exercises/types";
 import {
   EXERCISE_PAGE_SIZE,
   searchWgerExercises,
+  shouldRetryWgerRequest,
+  WGER_GC_TIME_MS,
+  WGER_STALE_TIME_MS,
   WgerUnavailableError,
 } from "@/services/wger/client";
 
@@ -90,7 +93,9 @@ export function useExerciseSearch(
     // Keep the old results on screen while a new search loads, rather than
     // flashing a spinner on every keystroke or filter tap.
     placeholderData: keepPreviousData,
-    staleTime: 30_000,
+    retry: shouldRetryWgerRequest,
+    staleTime: WGER_STALE_TIME_MS,
+    gcTime: WGER_GC_TIME_MS,
   });
 
   const favoriteWgerIds = useFavoriteWgerIds() ?? NO_FAVORITES;

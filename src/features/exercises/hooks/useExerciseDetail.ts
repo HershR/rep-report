@@ -10,6 +10,9 @@ import type {
 } from "@/features/exercises/types";
 import {
   getWgerExerciseById,
+  shouldRetryWgerRequest,
+  WGER_GC_TIME_MS,
+  WGER_STALE_TIME_MS,
   WgerUnavailableError,
 } from "@/services/wger/client";
 
@@ -38,6 +41,16 @@ export function useExerciseDetail(
       if (local) return local;
       return getWgerExerciseById(wgerId, { signal });
     },
+    // Only a WGER id can reach the network; a local read keeps the app-wide
+    // defaults. Saving the exercise invalidates this key, so a long staleTime
+    // never hides the local copy that unlocks records and charts.
+    ...(source === "wger"
+      ? {
+          retry: shouldRetryWgerRequest,
+          staleTime: WGER_STALE_TIME_MS,
+          gcTime: WGER_GC_TIME_MS,
+        }
+      : {}),
   });
 
   const exercise = query.data ?? null;

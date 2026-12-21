@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner-native";
 
@@ -7,7 +8,10 @@ import {
   toastPersonalRecord,
   toastWorkoutEnded,
 } from "@/features/workouts/components/workoutToasts";
-import { useActiveWorkout } from "@/features/workouts/hooks/useActiveWorkout";
+import {
+  readActiveWorkoutCache,
+  useActiveWorkout,
+} from "@/features/workouts/hooks/useActiveWorkout";
 import {
   skipRest,
   startRest,
@@ -66,17 +70,28 @@ export function useActiveWorkoutEditor(
     finishWorkout,
     cancelWorkout,
   } = useActiveWorkout();
+  const queryClient = useQueryClient();
+  // Every write names the session it was made from: the repository refuses to
+  // write into one that is no longer in progress.
+  const sessionId = workout?.id ?? null;
 
   const [queue] = useState(
     () =>
       new SetUpdateQueue(
-        (setId, values) => updateSet({ setId, ...values }),
+        (setId, values) =>
+          sessionId
+            ? updateSet({ workoutSessionId: sessionId, setId, ...values })
+            : Promise.reject(new Error("No workout in progress")),
         SET_UPDATE_DEBOUNCE_MS,
       ),
   );
   useEffect(() => {
-    queue.setCommit((setId, values) => updateSet({ setId, ...values }));
-  }, [queue, updateSet]);
+    queue.setCommit((setId, values) =>
+      sessionId
+        ? updateSet({ workoutSessionId: sessionId, setId, ...values })
+        : Promise.reject(new Error("No workout in progress")),
+    );
+  }, [queue, sessionId, updateSet]);
 
   // Leaving the screen mid-edit still saves what was typed.
   useEffect(() => () => void queue.flush().catch(() => {}), [queue]);
@@ -93,17 +108,27 @@ export function useActiveWorkoutEditor(
     isCompleted: boolean,
     values: SetValuesPatch = {},
   ) => {
+    if (!workout) return;
     // Any just-typed values land in the same write, so the PR check below
     // never reads a stale value.
     const pending = queue.take(setId);
-    let session: WorkoutSessionDetails;
     try {
-      session = await updateSet({ setId, ...pending, ...values, isCompleted });
+      await updateSet({
+        workoutSessionId: workout.id,
+        setId,
+        ...pending,
+        ...values,
+        isCompleted,
+      });
     } catch {
       return; // Reported by the global mutation toast.
     }
     if (!isCompleted) return;
     if (restTimerEnabled) startRest(restTimerDefaultSeconds);
+    // The write is already in the cached session (the mutation patches it
+    // before resolving), so this sees the set exactly as saved.
+    const session = readActiveWorkoutCache(queryClient);
+    if (session?.id !== workout.id) return;
     const pr = await checkSetPersonalRecord(session, setId).catch(() => null);
     if (pr) toastPersonalRecord(pr, weightUnit);
   };
@@ -130,18 +155,29 @@ export function useActiveWorkoutEditor(
       }).catch(ignore);
     },
     addSet: (workoutSessionExerciseId) => {
-      addSetToWorkout({ workoutSessionExerciseId }).catch(ignore);
+      if (!workout) return;
+      addSetToWorkout({
+        workoutSessionId: workout.id,
+        workoutSessionExerciseId,
+      }).catch(ignore);
     },
     editSet: (setId, values) => queue.schedule(setId, values),
     saveSet: (setId, values) => {
-      updateSet({ setId, ...queue.take(setId), ...values }).catch(ignore);
+      if (!workout) return;
+      updateSet({
+        workoutSessionId: workout.id,
+        setId,
+        ...queue.take(setId),
+        ...values,
+      }).catch(ignore);
     },
     setCompleted: (setId, isCompleted, values) => {
       void setCompleted(setId, isCompleted, values);
     },
     deleteSet: (setId) => {
+      if (!workout) return;
       queue.drop([setId]);
-      deleteSet(setId).catch(ignore);
+      deleteSet({ workoutSessionId: workout.id, setId }).catch(ignore);
     },
   };
 

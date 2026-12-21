@@ -43,8 +43,9 @@ export function useAppSettings() {
 
   const updateMutation = useMutation({
     mutationFn: updateAppSettings,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
+    onSuccess: (row) => {
+      if (row) queryClient.setQueryData(APP_SETTINGS_QUERY_KEY, row);
+      else void queryClient.invalidateQueries({ queryKey: APP_SETTINGS_QUERY_KEY });
     },
   });
 
@@ -54,7 +55,7 @@ export function useAppSettings() {
     weightUnit: settings?.weightUnit ?? DEFAULTS.weightUnit,
     heightUnit: settings?.heightUnit ?? DEFAULTS.heightUnit,
     distanceUnit: settings?.distanceUnit ?? DEFAULTS.distanceUnit,
-    restTimerEnabled: settings ? settings.restTimerEnabled === 1 : DEFAULTS.restTimerEnabled,
+    restTimerEnabled: settings?.restTimerEnabled ?? DEFAULTS.restTimerEnabled,
     restTimerDefaultSeconds: settings?.restTimerDefaultSeconds ?? DEFAULTS.restTimerDefaultSeconds,
     isLoading: settingsQuery.isLoading,
     error: settingsQuery.error ?? null,

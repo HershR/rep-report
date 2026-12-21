@@ -12,7 +12,7 @@ type SetForVolume = SetForWorkCheck &
 
 /** A completed set that counts as work: not a warm-up. */
 export function isWorkingSet(set: SetForWorkCheck): boolean {
-  return set.isCompleted === 1 && set.setType !== "warmup";
+  return set.isCompleted && set.setType !== "warmup";
 }
 
 /** Weight × reps in kg for a working set; 0 for anything else. */
@@ -38,7 +38,7 @@ export function summarizeWorkoutSets(
   for (const exercise of exercises) {
     for (const set of exercise.sets) {
       total += 1;
-      if (set.isCompleted === 1) done += 1;
+      if (set.isCompleted) done += 1;
       volumeKg += setVolumeKg(set);
     }
   }
