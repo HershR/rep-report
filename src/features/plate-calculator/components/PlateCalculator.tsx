@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { ChoiceChip } from "@/components/common/ChoiceChip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,16 +11,15 @@ import {
   BAR_PRESETS,
   PLATE_SIZES,
   plateColor,
-  type BarPreset,
 } from "@/features/plate-calculator/constants";
 import {
-  computePlateLoadout,
+  fitPlatesPerSide,
   loadedTotalFromCounts,
+  loadoutStatus,
   type PlateGroup,
 } from "@/features/plate-calculator/plateMath";
 import { THEME } from "@/lib/theme";
 import { parseDecimal } from "@/lib/units";
-import { cn } from "@/lib/utils";
 
 type PlateCounts = Record<number, number>;
 
@@ -30,11 +30,6 @@ type PlateCalculatorProps = {
   /** When provided, renders a "Use {total} {unit}" button that applies the loaded total. */
   onApply?: (weight: number) => void;
 };
-
-/** Comma decimals too: many locales' keypads only offer ",". */
-function toNumber(value: string): number | null {
-  return parseDecimal(value);
-}
 
 function trim(value: number): string {
   return String(Number(value.toFixed(2)));
@@ -52,41 +47,6 @@ function toPerSide(counts: PlateCounts, sizes: number[]): PlateGroup[] {
     .map((size) => ({ size, count: counts[size] }));
 }
 
-function BarChip({
-  preset,
-  selected,
-  unit,
-  onPress,
-}: {
-  preset: BarPreset;
-  selected: boolean;
-  unit: WeightUnit;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      role="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className={cn(
-        "h-11 justify-center rounded-full border px-4 active:opacity-80",
-        selected ? "border-primary bg-primary" : "border-border bg-transparent",
-      )}
-    >
-      <Text
-        className={cn(
-          "text-sm",
-          selected ? "text-primary-foreground" : "text-foreground",
-        )}
-      >
-        {preset.weight > 0
-          ? `${preset.label} ${preset.weight}${unit}`
-          : preset.label}
-      </Text>
-    </Pressable>
-  );
-}
-
 /**
  * Bar presets, plate sizes and every number in the state are in `weightUnit`,
  * so a unit change starts over (the key) rather than reading 20 kg of state
@@ -101,7 +61,6 @@ function PlateCalculatorBody({
   initialWeight,
   onApply,
 }: PlateCalculatorProps) {
-  const colors = THEME;
   const presets = BAR_PRESETS[weightUnit];
   const sizes = PLATE_SIZES[weightUnit];
   const maxSize = sizes[0];
@@ -113,27 +72,24 @@ function PlateCalculatorBody({
   );
   const [counts, setCounts] = useState<PlateCounts>(() =>
     initialWeight != null && initialWeight > 0
-      ? countsFromLoadout(
-          computePlateLoadout(initialWeight, defaultBar, sizes).perSide,
-        )
+      ? countsFromLoadout(fitPlatesPerSide(initialWeight, defaultBar, sizes))
       : {},
   );
 
   const perSide = toPerSide(counts, sizes);
-  const loadedTotal = loadedTotalFromCounts(perSide, barWeight);
-  const parsed = toNumber(weightText);
-  const belowBar = parsed != null && parsed < barWeight;
-  const remainder =
-    parsed != null && !belowBar ? Number((parsed - loadedTotal).toFixed(2)) : 0;
+  // Comma decimals too: many locales' keypads only offer ",".
+  const { loadedTotal, remainder, belowBar } = loadoutStatus(
+    parseDecimal(weightText),
+    barWeight,
+    perSide,
+  );
 
   const onChangeWeight = (text: string) => {
     setWeightText(text);
-    const value = toNumber(text);
+    const value = parseDecimal(text);
     setCounts(
       value != null && value > 0
-        ? countsFromLoadout(
-            computePlateLoadout(value, barWeight, sizes).perSide,
-          )
+        ? countsFromLoadout(fitPlatesPerSide(value, barWeight, sizes))
         : {},
     );
   };
@@ -185,10 +141,13 @@ function PlateCalculatorBody({
         <Text variant="sectionLabel">BAR</Text>
         <View className="flex-row flex-wrap gap-2">
           {presets.map((preset) => (
-            <BarChip
+            <ChoiceChip
               key={preset.label}
-              preset={preset}
-              unit={weightUnit}
+              label={
+                preset.weight > 0
+                  ? `${preset.label} ${preset.weight}${weightUnit}`
+                  : preset.label
+              }
               selected={barWeight === preset.weight}
               onPress={() => onChangeBar(preset.weight)}
             />
@@ -216,7 +175,7 @@ function PlateCalculatorBody({
                 height: 10,
                 borderTopRightRadius: 2,
                 borderBottomRightRadius: 2,
-                backgroundColor: colors.mutedForeground,
+                backgroundColor: THEME.mutedForeground,
               }}
             />
             {plateInstances.length === 0 ? (
@@ -237,7 +196,7 @@ function PlateCalculatorBody({
                     marginLeft: 3,
                     borderRadius: 4,
                     borderWidth: 1,
-                    borderColor: colors.border,
+                    borderColor: THEME.border,
                     backgroundColor: plateColor(weightUnit, size),
                     alignItems: "center",
                     justifyContent: "center",
@@ -247,7 +206,7 @@ function PlateCalculatorBody({
                     // Light on every plate color; the plate palette itself is
                     // the competition standard (constants.ts), not theme tokens.
                     style={{
-                      color: colors.foreground,
+                      color: THEME.foreground,
                       fontSize: 9,
                       fontWeight: "700",
                     }}

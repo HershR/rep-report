@@ -1,4 +1,5 @@
 import type { WorkoutDailyTotal } from "@/features/workouts/utils/dailyTotals";
+import { withAlpha } from "@/lib/color";
 
 /*
  * The history calendar's day marks: each day with a finished workout is tinted
@@ -35,16 +36,6 @@ export type ActivityCalendarColors = {
   primaryForeground: string;
   foreground: string;
 };
-
-/** Reformats a `"hsl(h s% l%)"` token into `"hsla(h, s%, l%, a)"` (legacy comma syntax). */
-export function withAlpha(hsl: string, alpha: number): string {
-  const inner = hsl
-    .replace(/^hsl\(/, "")
-    .replace(/\)$/, "")
-    .trim();
-  const [h, s, l] = inner.split(/\s+/);
-  return `hsla(${h}, ${s}, ${l}, ${alpha})`;
-}
 
 /** Tint strength for a day: MIN_ALPHA for one exercise, 1 from FULL_GRADIENT_EXERCISES on. */
 export function intensityAlpha(exerciseCount: number): number {

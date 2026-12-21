@@ -3,6 +3,7 @@ import {
   WEIGHT_EPSILON_KG,
 } from "@/features/personal-records/compare";
 import type {
+  EstimatedOneRepMaxEntry,
   ExercisePersonalRecords,
   ExerciseSessionPoint,
   PersonalRecordEntry,
@@ -46,12 +47,12 @@ function hasReps(set: PrSet): set is PrSet & { reps: number } {
  * Counts toward weight records: some weight and at least one rep. A failed
  * 0-rep attempt isn't a lift, and 0 kg is bodyweight, not a "heaviest 0".
  */
-export function isWeightedSet(set: PrSet): set is PrSet & WeightedSet {
+function isWeightedSet(set: PrSet): set is PrSet & WeightedSet {
   return set.weight !== null && set.weight > 0 && hasReps(set);
 }
 
 /** Reps with no weight logged - pull-ups, push-ups, planks done for reps. */
-export function isBodyweightSet(set: PrSet): set is PrSet & { reps: number } {
+function isBodyweightSet(set: PrSet): set is PrSet & { reps: number } {
   return (set.weight === null || set.weight <= 0) && hasReps(set);
 }
 
@@ -98,7 +99,7 @@ export function computeRecords(
   let heaviestSet: WeightedSet | null = null;
   let bestSetVolume: PersonalRecordEntry | null = null;
   let mostReps: PersonalRecordEntry | null = null;
-  let bestEstimated1RM: PersonalRecordEntry | null = null;
+  let bestEstimated1RM: EstimatedOneRepMaxEntry | null = null;
   const sessionVolumes = new Map<
     string,
     { volume: number; achievedAt: string }
@@ -129,8 +130,11 @@ export function computeRecords(
     }
 
     const e1rm = estimateOneRepMax(set.weight, set.reps);
-    if (bestEstimated1RM === null || e1rm > (bestEstimated1RM.volume ?? 0)) {
-      bestEstimated1RM = entry(set, e1rm);
+    if (
+      bestEstimated1RM === null ||
+      e1rm > bestEstimated1RM.estimatedOneRepMaxKg
+    ) {
+      bestEstimated1RM = { ...entry(set), estimatedOneRepMaxKg: e1rm };
     }
 
     // Keyed by session, so the same exercise logged twice in one workout adds

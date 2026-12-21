@@ -17,12 +17,12 @@ import { isDurationTracked } from "@/features/exercises/tracking";
 import { WorkoutSetRow } from "@/features/workouts/components/WorkoutSetRow";
 import type {
   SetValuesPatch,
-  WorkoutSessionExerciseWithDetails,
+  WorkoutEditorExercise,
 } from "@/features/workouts/types";
 import type { SetEntryField } from "@/features/workouts/utils/setEntry";
 
 type WorkoutExerciseBlockProps = {
-  workoutExercise: WorkoutSessionExerciseWithDetails;
+  workoutExercise: WorkoutEditorExercise;
   weightUnit: WeightUnit;
   distanceUnit: DistanceUnit;
   onAddSet: (workoutSessionExerciseId: string) => void;

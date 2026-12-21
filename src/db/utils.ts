@@ -16,7 +16,7 @@ export const createUuid = (): string => {
  * Rows per multi-row INSERT. Comfortably under SQLite's bound-parameter limit
  * and the compound-select limit a long VALUES list can route through.
  */
-export const INSERT_BATCH_ROWS = 80;
+const INSERT_BATCH_ROWS = 80;
 
 export function chunk<T>(rows: T[], size: number = INSERT_BATCH_ROWS): T[][] {
   const batches: T[][] = [];

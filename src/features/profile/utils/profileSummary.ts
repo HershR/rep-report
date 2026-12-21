@@ -2,7 +2,7 @@ import { format } from "date-fns";
 
 import type { HeightUnit, WeightUnit } from "@/db/schema";
 import { ageOn, parseDateOfBirth } from "@/features/profile/utils/dateOfBirth";
-import { toDisplayHeightCm, toDisplayWeight, weightToText } from "@/lib/units";
+import { formatHeight, toDisplayWeight, weightToText } from "@/lib/units";
 
 /** What a readout shows when there's nothing to show. */
 export const EMPTY_STAT = "—";
@@ -79,5 +79,5 @@ export function heightLabel(
   valueInCm: number | null,
   unit: HeightUnit,
 ): string {
-  return valueInCm === null ? EMPTY_STAT : toDisplayHeightCm(valueInCm, unit);
+  return valueInCm === null ? EMPTY_STAT : formatHeight(valueInCm, unit);
 }

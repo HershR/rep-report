@@ -6,19 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { useRestTimer } from "@/features/workouts/hooks/useRestTimer";
+import { formatRest } from "@/features/workouts/restTimer/formatRest";
 
 type RestTimerBarProps = {
   /** What "Start rest" starts. */
   defaultSeconds: number;
 };
-
-/** M:SS (minutes unpadded, seconds padded) — reads naturally for a short rest. */
-function formatRest(seconds: number): string {
-  const clamped = Math.max(0, seconds);
-  const minutes = Math.floor(clamped / 60);
-  const remaining = clamped % 60;
-  return `${minutes}:${String(remaining).padStart(2, "0")}`;
-}
 
 /**
  * The rest countdown above the live workout's footer. It subscribes to the

@@ -21,8 +21,11 @@ export function ExerciseRecordStrip({
         label="EST. 1RM"
         accent
         value={
-          records.bestEstimated1RM?.volume != null
-            ? weightToText(records.bestEstimated1RM.volume, weightUnit)
+          records.bestEstimated1RM
+            ? weightToText(
+                records.bestEstimated1RM.estimatedOneRepMaxKg,
+                weightUnit,
+              )
             : "—"
         }
       />

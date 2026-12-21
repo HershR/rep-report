@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { CartesianChart, Line } from "victory-native";
 
 import { Text } from "@/components/ui/text";
-import { hslStringToRgb } from "@/features/charts/color";
+import { hslStringToRgb } from "@/lib/color";
 import { useChartFont } from "@/features/charts/hooks/useChartFont";
 import { THEME } from "@/lib/theme";
 
@@ -23,12 +23,10 @@ export function ProgressLineChart({
   formatY,
   height = 220,
 }: ProgressLineChartProps) {
-  const colors = THEME;
-
   const font = useChartFont();
-  const lineColor = hslStringToRgb(colors.chart1);
-  const labelColor = hslStringToRgb(colors.mutedForeground);
-  const gridColor = hslStringToRgb(colors.border);
+  const lineColor = hslStringToRgb(THEME.chart1);
+  const labelColor = hslStringToRgb(THEME.mutedForeground);
+  const gridColor = hslStringToRgb(THEME.border);
 
   if (points.length < 2) {
     return (

@@ -1,4 +1,4 @@
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { Calculator, ChevronRight, Plus, Settings } from "lucide-react-native";
 import { View } from "react-native";
 
@@ -45,7 +45,7 @@ export default function HomeScreen() {
           size="icon"
           className="-mr-2 size-11"
           accessibilityLabel="Settings"
-          onPress={() => router.push("/settings" as Href)}
+          onPress={() => router.push("/settings")}
         >
           <Icon as={Settings} className="text-text-3 size-5" />
         </Button>
@@ -69,7 +69,7 @@ export default function HomeScreen() {
             <Button
               variant="ghost"
               className="-mr-2.5 h-6 px-2.5 py-0"
-              onPress={() => router.push("/saved" as Href)}
+              onPress={() => router.push("/saved")}
             >
               <Text className="text-text-3 text-xs font-semibold">See all</Text>
             </Button>
@@ -99,7 +99,7 @@ export default function HomeScreen() {
       <Button
         variant="outline"
         className="border-border bg-surface-inset mt-3.5 h-12 flex-row justify-start gap-3 px-3.5"
-        onPress={() => router.push("/tools/plate-calculator" as Href)}
+        onPress={() => router.push("/tools/plate-calculator")}
       >
         <Icon as={Calculator} className="text-text-3 size-[18px]" />
         <Text className="flex-1 text-sm font-medium">Plate calculator</Text>

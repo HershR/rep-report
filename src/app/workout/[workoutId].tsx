@@ -33,7 +33,7 @@ export default function WorkoutDetailScreen() {
   const screen = useCompletedWorkoutScreen(params.workoutId, {
     onInvalid: () => setShowOptions(true),
   });
-  const { editor, isBusy } = screen;
+  const { editor } = screen;
 
   if (!editor.workoutSession) {
     let body = <LoadingState className="flex-1 justify-center" />;
@@ -81,7 +81,7 @@ export default function WorkoutDetailScreen() {
               </Button>
               <Button
                 size="sm"
-                loading={editor.isSaving || isBusy}
+                loading={editor.isSaving}
                 onPress={() => void screen.save()}
               >
                 <Text>Save</Text>
@@ -113,7 +113,7 @@ export default function WorkoutDetailScreen() {
         onChangeStartTime={editor.setStartTime}
         onChangeEndTime={editor.setEndTime}
         onChangeTotalMinutes={editor.setTotalMinutes}
-        isBusy={editor.isSaving || isBusy}
+        isBusy={editor.isSaving}
         onRepeat={() => {
           setShowOptions(false);
           void screen.repeat();
@@ -158,7 +158,10 @@ export default function WorkoutDetailScreen() {
             <Button variant="destructive" onPress={screen.discardAndLeave}>
               <Text>Discard</Text>
             </Button>
-            <Button loading={isBusy} onPress={() => void screen.saveAndLeave()}>
+            <Button
+              loading={editor.isSaving}
+              onPress={() => void screen.saveAndLeave()}
+            >
               <Text>Save</Text>
             </Button>
           </DialogFooter>

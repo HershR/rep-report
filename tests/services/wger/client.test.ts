@@ -18,8 +18,6 @@ import exerciseInfoPage from "./fixtures/exerciseinfo-page.json";
 
 const EMPTY_PAGE: WgerExerciseInfoList = {
   count: 0,
-  next: null,
-  previous: null,
   results: [],
 };
 
@@ -69,7 +67,9 @@ function requestedUrl(): URL {
 }
 
 describe("searchWgerExercises URL", () => {
-  test("defaults to page 1, limit 20, English", async () => {
+  // Review A2: `language__code` is ignored by /exerciseinfo/, so it isn't
+  // sent; non-English exercises are dropped by the mapper instead.
+  test("defaults to page 1, limit 20, and sends nothing else", async () => {
     await searchWgerExercises({});
     const url = requestedUrl();
     expect(url.origin + url.pathname).toBe(
@@ -78,7 +78,6 @@ describe("searchWgerExercises URL", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({
       offset: "0",
       limit: "20",
-      language__code: "en",
     });
   });
 
@@ -158,11 +157,7 @@ describe("searchWgerExercises URL", () => {
       equipmentIds: [],
     });
     const params = requestedUrl().searchParams;
-    expect([...params.keys()].sort()).toEqual([
-      "language__code",
-      "limit",
-      "offset",
-    ]);
+    expect([...params.keys()].sort()).toEqual(["limit", "offset"]);
   });
 });
 
@@ -182,27 +177,48 @@ describe("buildExerciseSearchParams", () => {
 });
 
 describe("responses", () => {
-  test("maps the response into a search page", async () => {
+  test("maps the response into a search page, paging from the requested page and count (A7)", async () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({
         count: 45,
-        next: "https://wger.de/api/v2/exerciseinfo/?limit=20&offset=40",
-        previous: "https://wger.de/api/v2/exerciseinfo/?limit=20",
-        results: [{ id: 7, name: "Squat" }],
+        next: null,
+        previous: null,
+        results: [{ id: 7, translations: [{ language: 2, name: "Squat" }] }],
       }),
     );
     const page = await searchWgerExercises({ page: 2 });
     expect(page.total).toBe(45);
+    // Offset 20 + limit 20 < 45, whatever `next` says.
     expect(page.nextPage).toBe(3);
-    expect(page.previousPage).toBe(1);
     expect(page.items.map((item) => item.name)).toEqual(["Squat"]);
   });
 
+  test("the last page has no next page", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ...EMPTY_PAGE, count: 45 }));
+    const page = await searchWgerExercises({ page: 3 });
+    expect(page.nextPage).toBeNull();
+  });
+
   test("getWgerExerciseById requests the detail URL", async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 42, name: "Deadlift" }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        id: 42,
+        translations: [{ language: 2, name: "Deadlift" }],
+      }),
+    );
     const exercise = await getWgerExerciseById(42);
     expect(requestedUrl().href).toBe("https://wger.de/api/v2/exerciseinfo/42/");
-    expect(exercise.wgerExerciseId).toBe(42);
+    expect(exercise?.wgerExerciseId).toBe(42);
+  });
+
+  test("an exercise with no English name is null, not another language's (A2)", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({
+        id: 42,
+        translations: [{ language: 4, name: "Kreuzheben" }],
+      }),
+    );
+    await expect(getWgerExerciseById(42)).resolves.toBeNull();
   });
 
   test("an HTTP error is a WgerHttpError with its status, not an offline error (A5)", async () => {
@@ -301,8 +317,8 @@ describe("response validation (A3)", () => {
   test("a real exerciseinfo detail parses and maps", async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(exerciseInfo73));
     const exercise = await getWgerExerciseById(73);
-    expect(exercise.name).toBe("Bench Press");
-    expect(exercise.imageUrl).toMatch(/^https:\/\/wger\.de\/media\//);
+    expect(exercise?.name).toBe("Bench Press");
+    expect(exercise?.imageUrl).toMatch(/^https:\/\/wger\.de\/media\//);
   });
 
   test.each([

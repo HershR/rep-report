@@ -52,10 +52,14 @@ export type WorkoutTemplateDraft = {
   name: string;
   description: string | null;
   exercises: {
-    /** The existing row to keep, or null for an exercise added in this edit. */
+    /**
+     * The existing row to keep. Null - or any id the template doesn't have,
+     * like the editor's local ids - saves a new row.
+     */
     id: string | null;
     exerciseId: string;
     sets: {
+      /** As for the exercise: an existing row's id keeps that row. */
       id: string | null;
       targetReps: number | null;
       /** Canonical kg. */

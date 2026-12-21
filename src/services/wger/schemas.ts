@@ -36,8 +36,6 @@ const wgerImageSchema = z.object({
 
 export const wgerExerciseInfoSchema = z.object({
   id: z.number().int(),
-  name: z.string().nullish(),
-  description: z.string().nullish(),
   category: z.union([wgerCategorySchema, z.number()]).nullish(),
   muscles: z.array(wgerEntityRefSchema).nullish(),
   muscles_secondary: z.array(wgerEntityRefSchema).nullish(),
@@ -47,9 +45,8 @@ export const wgerExerciseInfoSchema = z.object({
 });
 
 export const wgerExerciseInfoListSchema = z.object({
+  /** All matches, across pages; paging is computed from it. */
   count: z.number().nullish(),
-  next: z.string().nullish(),
-  previous: z.string().nullish(),
   results: z.array(wgerExerciseInfoSchema),
 });
 

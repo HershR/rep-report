@@ -71,6 +71,11 @@ describe("computeRecords (review M2)", () => {
     ]);
     expect(records.heaviestWeight?.weight).toBe(100);
     expect(records.bestEstimated1RM?.weight).toBe(100);
+    // Epley: 100 * (1 + 5 / 30)
+    expect(records.bestEstimated1RM?.estimatedOneRepMaxKg).toBeCloseTo(
+      116.67,
+      2,
+    );
     expect(records.bestSetVolume?.volume).toBe(500);
   });
 

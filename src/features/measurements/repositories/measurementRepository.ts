@@ -7,12 +7,8 @@ import {
   isSupportedMeasurementType as isSupportedType,
   type LatestMeasurements,
   type Measurement,
-  SUPPORTED_MEASUREMENT_TYPES,
   type SupportedMeasurementType,
 } from "@/features/measurements/types";
-
-export type { SupportedMeasurementType };
-export { SUPPORTED_MEASUREMENT_TYPES };
 
 /*
  * Measurements are stored canonically like every other quantity: body weight
@@ -60,7 +56,7 @@ export async function createMeasurement(input: {
  * one `getLatestMeasurements` picks.
  */
 export async function listMeasurements(
-  measurementType: SupportedMeasurementType = "weight",
+  measurementType: SupportedMeasurementType,
 ): Promise<Measurement[]> {
   return db
     .select()

@@ -6,7 +6,7 @@ import { Bar, CartesianChart } from "victory-native";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common";
 import { DeltaPill } from "@/components/common/DeltaPill";
 import { Text } from "@/components/ui/text";
-import { hslStringToRgb } from "@/features/charts/color";
+import { hslStringToRgb } from "@/lib/color";
 import {
   WEEKLY_VOLUME_WEEKS,
   useWeeklyVolume,

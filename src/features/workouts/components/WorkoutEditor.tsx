@@ -13,7 +13,7 @@ import { SetEntrySheet } from "@/features/workouts/components/SetEntrySheet";
 import { WorkoutExerciseBlock } from "@/features/workouts/components/WorkoutExerciseBlock";
 import type {
   WorkoutEditorActions,
-  WorkoutSessionExerciseWithDetails,
+  WorkoutEditorExercise,
 } from "@/features/workouts/types";
 import {
   buildSetEntryTarget,
@@ -27,7 +27,7 @@ type PendingDelete =
   | { kind: "exercise"; id: string; name: string; loggedSets: number };
 
 type WorkoutEditorProps = {
-  exercises: WorkoutSessionExerciseWithDetails[];
+  exercises: WorkoutEditorExercise[];
   actions: WorkoutEditorActions;
   /** Logging a set starts the rest timer here (the live workout, rest on). */
   logStartsRest: boolean;

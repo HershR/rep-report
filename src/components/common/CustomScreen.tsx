@@ -36,8 +36,6 @@ export function CustomScreen({
   contentContainerStyle,
   stickyFooter,
 }: CustomScreenProps) {
-  const colors = THEME;
-
   const inner = scroll ? (
     <ScrollView
       style={styles.flex}
@@ -58,7 +56,7 @@ export function CustomScreen({
 
   return (
     <SafeAreaView
-      style={[styles.flex, { backgroundColor: colors.background }]}
+      style={[styles.flex, { backgroundColor: THEME.background }]}
       edges={["top", "left", "right"]}
     >
       <KeyboardAvoidingView

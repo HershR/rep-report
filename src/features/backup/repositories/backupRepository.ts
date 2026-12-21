@@ -1,13 +1,25 @@
 import { getTableName } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/expo-sqlite";
 import { File, type Directory } from "expo-file-system";
-import { backupDatabaseSync, openDatabaseSync, type SQLiteDatabase } from "expo-sqlite";
+import {
+  backupDatabaseSync,
+  openDatabaseSync,
+  type SQLiteDatabase,
+} from "expo-sqlite";
 
 import { db, sqlite } from "@/db/client";
-import { APP_MIGRATIONS, LATEST_MIGRATION_MILLIS, runAppMigrations } from "@/db/init";
+import {
+  APP_MIGRATIONS,
+  LATEST_MIGRATION_MILLIS,
+  runAppMigrations,
+} from "@/db/init";
 import { insertDefaultAppSettings } from "@/db/seed";
 import { createExpoExecutor } from "@/db/expoExecutor";
-import { getLastAppliedMigrationMillis, MIGRATIONS_TABLE, runMigrations } from "@/db/migrate";
+import {
+  getLastAppliedMigrationMillis,
+  MIGRATIONS_TABLE,
+  runMigrations,
+} from "@/db/migrate";
 import * as schema from "@/db/schema";
 import {
   appSettings,
@@ -82,7 +94,11 @@ function copyDatabase(source: SQLiteDatabase, dest: SQLiteDatabase): void {
  * Rollback journal mode, so the one file is the whole backup.
  */
 export function snapshotDatabase(directory: Directory, fileName: string): File {
-  const snapshot = openDatabaseSync(fileName, { useNewConnection: true }, directory.uri);
+  const snapshot = openDatabaseSync(
+    fileName,
+    { useNewConnection: true },
+    directory.uri,
+  );
   try {
     copyDatabase(sqlite, snapshot);
     snapshot.execSync("PRAGMA journal_mode = DELETE");
@@ -93,7 +109,7 @@ export function snapshotDatabase(directory: Directory, fileName: string): File {
 }
 
 /** Children before parents, so `restrict` foreign keys never fire. */
-export function deleteEverything(tx: Transaction): void {
+function deleteEverything(tx: Transaction): void {
   tx.delete(workoutSets).run();
   tx.delete(workoutSessionExercises).run();
   tx.delete(workoutSessions).run();
@@ -107,8 +123,11 @@ export function deleteEverything(tx: Transaction): void {
 }
 
 function countRows(database: SQLiteDatabase, table: string): number {
-  return database.getFirstSync<{ count: number }>(`SELECT count(*) AS count FROM "${table}"`)
-    ?.count ?? -1;
+  return (
+    database.getFirstSync<{ count: number }>(
+      `SELECT count(*) AS count FROM "${table}"`,
+    )?.count ?? -1
+  );
 }
 
 /**
@@ -122,8 +141,11 @@ function prepareBackup(backup: SQLiteDatabase): void {
   let lastApplied: number | null;
   let foreignObjects: number;
   try {
-    const [integrity] = backup.getAllSync<{ integrity_check: string }>("PRAGMA integrity_check");
-    if (integrity?.integrity_check !== "ok") throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
+    const [integrity] = backup.getAllSync<{ integrity_check: string }>(
+      "PRAGMA integrity_check",
+    );
+    if (integrity?.integrity_check !== "ok")
+      throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
     if (backup.getAllSync("PRAGMA foreign_key_check").length > 0) {
       throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
     }
@@ -168,7 +190,9 @@ function prepareBackup(backup: SQLiteDatabase): void {
 
   const tables = new Set(
     backup
-      .getAllSync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .getAllSync<{
+        name: string;
+      }>("SELECT name FROM sqlite_master WHERE type = 'table'")
       .map((row) => row.name),
   );
   if (!APP_TABLE_NAMES.every((name) => tables.has(name))) {
@@ -199,18 +223,29 @@ function assertCopied(source: SQLiteDatabase): void {
  * snapshotted and overwritten; if that or anything after it fails, the
  * snapshot is copied back, so a failed restore changes nothing.
  */
-export function restoreDatabaseFile(file: File, workDirectory: Directory): void {
+export function restoreDatabaseFile(
+  file: File,
+  workDirectory: Directory,
+): void {
   let backup: SQLiteDatabase | null = null;
   let safety: SQLiteDatabase | null = null;
   try {
     try {
-      backup = openDatabaseSync(file.name, { useNewConnection: true }, file.parentDirectory.uri);
+      backup = openDatabaseSync(
+        file.name,
+        { useNewConnection: true },
+        file.parentDirectory.uri,
+      );
     } catch {
       throw new BackupFormatError(DAMAGED_BACKUP_MESSAGE);
     }
     prepareBackup(backup);
 
-    safety = openDatabaseSync(SAFETY_SNAPSHOT_NAME, { useNewConnection: true }, workDirectory.uri);
+    safety = openDatabaseSync(
+      SAFETY_SNAPSHOT_NAME,
+      { useNewConnection: true },
+      workDirectory.uri,
+    );
     copyDatabase(sqlite, safety);
 
     try {

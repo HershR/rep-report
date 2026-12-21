@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { toast } from "sonner-native";
 
 import {
@@ -18,7 +18,7 @@ import { DiscardChangesDialog } from "@/features/templates/components/DiscardCha
 import { useUnsavedChangesGuard } from "@/features/templates/hooks/useUnsavedChangesGuard";
 import { useWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplate";
 import { useDeleteWorkoutTemplate } from "@/features/templates/hooks/useWorkoutTemplates";
-import type { TemplateEditorValue } from "@/features/templates/utils/templateEditorForm";
+import type { WorkoutTemplateDraft } from "@/features/templates/types";
 
 export default function TemplateDetailScreen() {
   const router = useRouter();
@@ -36,13 +36,13 @@ export default function TemplateDetailScreen() {
   const leave = () => {
     guard.allowLeave();
     if (router.canGoBack()) router.back();
-    else router.replace("/saved" as Href);
+    else router.replace("/saved");
   };
 
-  const onSave = async (value: TemplateEditorValue) => {
+  const onSave = async (draft: WorkoutTemplateDraft) => {
     if (!templateId || !template) return;
     try {
-      await saveWorkoutTemplate(value);
+      await saveWorkoutTemplate(draft);
     } catch {
       // The global mutation toast reports it; the edits stay on screen.
       return;
@@ -89,6 +89,8 @@ export default function TemplateDetailScreen() {
       {!isLoading && template ? (
         <>
           <TemplateEditor
+            // A newer version of the template (saved elsewhere) loads afresh.
+            key={`${template.id}:${template.updatedAt}`}
             initialTemplate={template}
             favorites={favorites}
             isSaving={isSaving}

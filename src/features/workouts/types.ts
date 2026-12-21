@@ -38,7 +38,11 @@ export type WorkoutEditorActions = {
    */
   saveSet?: (setId: string, values: SetValuesPatch) => void;
   /** Ticks (logs) or unticks a set, with any values entered alongside. */
-  setCompleted: (setId: string, isCompleted: boolean, values?: SetValuesPatch) => void;
+  setCompleted: (
+    setId: string,
+    isCompleted: boolean,
+    values?: SetValuesPatch,
+  ) => void;
   deleteSet: (setId: string) => void;
 };
 
@@ -88,21 +92,36 @@ export type WorkoutSessionDetails = {
   exercises: WorkoutSessionExerciseWithDetails[];
 };
 
-export type WorkoutDetailFormSet = WorkoutSessionSet;
+/**
+ * A set as the shared workout editor shows it. Order is the array order, so
+ * the stored `orderIndex` is left out: the history editor's draft never keeps
+ * one up to date, and saving numbers rows by position.
+ */
+export type WorkoutEditorSet = Omit<WorkoutSessionSet, "orderIndex">;
 
-export type WorkoutDetailFormExercise = WorkoutSessionExerciseWithDetails;
+/** An exercise as the shared workout editor shows it (see `WorkoutEditorSet`). */
+export type WorkoutEditorExercise = Omit<
+  WorkoutSessionExerciseWithDetails,
+  "orderIndex" | "sets"
+> & { sets: WorkoutEditorSet[] };
 
 export type WorkoutDetailFormValues = {
   name: string;
   notes: string;
   startedAt: string;
   completedAt: string | null;
-  exercises: WorkoutDetailFormExercise[];
+  exercises: WorkoutEditorExercise[];
 };
 
 /** End before start is refused; the editor rolls an end time past midnight forward a day. */
-export const WORKOUT_END_BEFORE_START_MESSAGE = "End time must be after the start time";
+export const WORKOUT_END_BEFORE_START_MESSAGE =
+  "End time must be after the start time";
 
+/**
+ * The history editor's rules. Only the times have one: the exercises are
+ * edited through the draft functions, which keep them well-formed. They are
+ * listed (unchecked) only so the resolver's types match the form's.
+ */
 export const workoutDetailFormSchema = z
   .object({
     // No "required" rule: the repository already saves a blank name as "Workout".
@@ -110,7 +129,7 @@ export const workoutDetailFormSchema = z
     notes: z.string(),
     startedAt: z.string(),
     completedAt: z.string().nullable(),
-    exercises: z.array(z.custom<WorkoutDetailFormExercise>()),
+    exercises: z.array(z.custom<WorkoutEditorExercise>()),
   })
   .refine(
     (values) =>

@@ -1,4 +1,5 @@
 import {
+  mapWgerExercise,
   mapWgerExerciseToSearchResult,
   mapWgerSearchResponse,
   WGER_FILTER_OPTIONS,
@@ -27,6 +28,11 @@ const FULL: WgerExerciseInfo = {
     },
   ],
 };
+
+/** The one field an exercise needs to be shown. */
+const ENGLISH_NAME = {
+  translations: [{ language: 2, name: "Exercise" }],
+} satisfies Partial<WgerExerciseInfo>;
 
 describe("mapWgerExerciseToSearchResult", () => {
   test("maps a full exercise, preferring the English translation", () => {
@@ -60,35 +66,56 @@ describe("mapWgerExerciseToSearchResult", () => {
     expect(barbellRow.trackingType).toBe("weight_reps");
   });
 
-  test("falls back to the first translation, then to a placeholder name", () => {
-    const german = mapWgerExerciseToSearchResult({
-      id: 1,
-      translations: [{ language: 4, name: "Kniebeuge" }],
-    });
-    expect(german.name).toBe("Kniebeuge");
-    expect(german.description).toBeNull();
+  // Review A2: the app is English-only. These used to show as "Kniebeuge"
+  // or "Exercise 9".
+  test("an exercise with no English name maps to null", () => {
+    expect(
+      mapWgerExercise({
+        id: 1,
+        translations: [{ language: 4, name: "Kniebeuge" }],
+      }),
+    ).toBeNull();
+    expect(mapWgerExercise({ id: 9 })).toBeNull();
+    expect(
+      mapWgerExercise({
+        id: 10,
+        translations: [
+          { language: 2, name: "   " },
+          { language: 4, name: "Kniebeuge" },
+        ],
+      }),
+    ).toBeNull();
+  });
 
-    const bare = mapWgerExerciseToSearchResult({ id: 9 });
-    expect(bare).toMatchObject({
-      name: "Exercise 9",
+  test("an English name is enough; everything else may be missing", () => {
+    expect(
+      mapWgerExercise({
+        id: 9,
+        translations: [{ language: 2, name: "Squat" }],
+      }),
+    ).toEqual({
+      wgerExerciseId: 9,
+      name: "Squat",
       description: null,
       category: null,
       equipment: [],
       primaryMuscles: [],
       secondaryMuscles: [],
       imageUrl: null,
+      trackingType: "weight_reps",
     });
   });
 
-  test("a top-level name wins over the translation", () => {
-    expect(
-      mapWgerExerciseToSearchResult({ ...FULL, name: "Flat Bench" }).name,
-    ).toBe("Flat Bench");
+  test("mapWgerExerciseToSearchResult throws where mapWgerExercise is null", () => {
+    expect(() => mapWgerExerciseToSearchResult({ id: 9 })).toThrow(
+      "WGER exercise 9 has no English name",
+    );
   });
 
   test("uses the first image when none is main, and ignores id-only categories", () => {
     const result = mapWgerExerciseToSearchResult({
       id: 2,
+      ...ENGLISH_NAME,
       category: 11,
       images: [{ image: "https://wger.de/media/first.png" }],
     });
@@ -109,6 +136,7 @@ describe("names in the app's one vocabulary (A8)", () => {
   test("muscles resolve through the snapshot by id, whatever WGER sends", () => {
     const result = mapWgerExerciseToSearchResult({
       id: 615,
+      ...ENGLISH_NAME,
       // The seed fixture and older payloads carry only the Latin name; WGER's
       // live English name for Trapezius is "" while the snapshot says "Traps".
       muscles: [
@@ -125,6 +153,7 @@ describe("names in the app's one vocabulary (A8)", () => {
   test("an unknown muscle keeps WGER's English name, else its Latin name", () => {
     const result = mapWgerExerciseToSearchResult({
       id: 1,
+      ...ENGLISH_NAME,
       muscles: [
         { id: 99, name: "Musculus novus", name_en: "Newish" },
         { id: 98, name: "Musculus alter", name_en: "" },
@@ -137,6 +166,7 @@ describe("names in the app's one vocabulary (A8)", () => {
   test("equipment takes the filter names; unknown equipment keeps WGER's", () => {
     const result = mapWgerExerciseToSearchResult({
       id: 1,
+      ...ENGLISH_NAME,
       equipment: [
         { id: 9, name: "Incline bench" },
         { id: 7, name: "none (bodyweight exercise)" },
@@ -168,36 +198,56 @@ describe("names in the app's one vocabulary (A8)", () => {
 });
 
 describe("mapWgerSearchResponse", () => {
-  test("derives page numbers from next/previous URLs", () => {
-    const page = mapWgerSearchResponse({
-      count: 100,
-      next: "https://wger.de/api/v2/exerciseinfo/?language__code=en&limit=20&offset=60",
-      previous:
-        "https://wger.de/api/v2/exerciseinfo/?language__code=en&limit=20&offset=20",
-      results: [FULL],
-    });
-    expect(page.total).toBe(100);
-    expect(page.nextPage).toBe(4);
-    expect(page.previousPage).toBe(2);
-    expect(page.items).toHaveLength(1);
+  const list = (count: number | null, results = [FULL]) => ({
+    count,
+    results,
   });
 
-  test("a previous URL without offset is page 1; missing or bad URLs are null", () => {
+  // Review A7: paging comes from `count`, not from parsing the next URL.
+  test("there is a next page while offset + limit is short of count", () => {
+    const page = mapWgerSearchResponse(list(100), { page: 3, limit: 20 });
+    expect(page.total).toBe(100);
+    expect(page.nextPage).toBe(4);
+    expect(page.items).toHaveLength(1);
+
     expect(
-      mapWgerSearchResponse({
-        count: 0,
-        next: "not a url",
-        previous: "https://wger.de/api/v2/exerciseinfo/?limit=20",
-        results: [],
-      }),
-    ).toEqual({ items: [], total: 0, nextPage: null, previousPage: 1 });
+      mapWgerSearchResponse(list(61), { page: 3, limit: 20 }).nextPage,
+    ).toBe(4);
+  });
+
+  test("the page that reaches count is the last", () => {
     expect(
-      mapWgerSearchResponse({
-        count: 0,
-        next: "https://wger.de/api/v2/exerciseinfo/?limit=0&offset=20",
-        previous: null,
-        results: [],
-      }),
-    ).toMatchObject({ nextPage: null, previousPage: null });
+      mapWgerSearchResponse(list(60), { page: 3, limit: 20 }).nextPage,
+    ).toBeNull();
+    expect(mapWgerSearchResponse(list(0, []), { page: 1, limit: 20 })).toEqual({
+      items: [],
+      total: 0,
+      nextPage: null,
+    });
+    expect(
+      mapWgerSearchResponse(list(null, []), { page: 1, limit: 20 }),
+    ).toEqual({ items: [], total: 0, nextPage: null });
+  });
+
+  // Review A2: dropped results don't change paging, which follows WGER's count.
+  test("drops exercises with no English name but keeps paging", () => {
+    const german = {
+      id: 2,
+      translations: [{ language: 4, name: "Kniebeuge" }],
+    };
+    const page = mapWgerSearchResponse(list(45, [german, FULL, { id: 3 }]), {
+      page: 1,
+      limit: 3,
+    });
+    expect(page.items.map((item) => item.wgerExerciseId)).toEqual([73]);
+    expect(page.total).toBe(45);
+    expect(page.nextPage).toBe(2);
+
+    const empty = mapWgerSearchResponse(list(45, [german]), {
+      page: 1,
+      limit: 1,
+    });
+    expect(empty.items).toEqual([]);
+    expect(empty.nextPage).toBe(2);
   });
 });

@@ -10,8 +10,8 @@ import {
 } from "@/features/measurements/validation";
 import {
   lengthToText,
-  toDisplayHeightCm,
-  toDisplayLengthCm,
+  formatHeight,
+  toDisplayLength,
   toDisplayWeight,
   weightToText,
 } from "@/lib/units";
@@ -72,7 +72,7 @@ export function formatMeasurement(
   value: number,
   mode: MeasurementInputMode,
 ): string {
-  if (mode.kind === "feetInches") return toDisplayHeightCm(value, "in");
+  if (mode.kind === "feetInches") return formatHeight(value, "in");
   const { scale } = mode;
   return scale.kind === "weight"
     ? `${weightToText(value, scale.unit)} ${scale.unit}`
@@ -93,10 +93,10 @@ export function latestLengthText(
 export function chartValue(value: number, mode: MeasurementInputMode): number {
   const display =
     mode.kind === "feetInches"
-      ? toDisplayLengthCm(value, "in")
+      ? toDisplayLength(value, "in")
       : mode.scale.kind === "weight"
         ? toDisplayWeight(value, mode.scale.unit)
-        : toDisplayLengthCm(value, mode.scale.unit);
+        : toDisplayLength(value, mode.scale.unit);
   return Number(display.toFixed(1));
 }
 

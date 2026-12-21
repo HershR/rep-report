@@ -1,4 +1,4 @@
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { CustomScreen } from "@/components/common";
@@ -50,7 +50,7 @@ export default function SearchScreen() {
               : "/exercise/new",
           )
         }
-        onOpenSaved={() => router.push("/saved" as Href)}
+        onOpenSaved={() => router.push("/saved")}
       />
 
       <ExerciseFilterModal

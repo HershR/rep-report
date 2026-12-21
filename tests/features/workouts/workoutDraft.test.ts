@@ -2,14 +2,13 @@ import type { Exercise } from "@/features/exercises/types";
 import {
   WORKOUT_END_BEFORE_START_MESSAGE,
   workoutDetailFormSchema,
-  type WorkoutDetailFormExercise,
+  type WorkoutEditorExercise,
   type WorkoutDetailFormValues,
 } from "@/features/workouts/types";
 import {
   addDraftExercise,
   addDraftSet,
   deleteDraftSet,
-  isDraftId,
   moveDraftExercise,
   removeDraftExercise,
   toCompletedWorkoutDraft,
@@ -29,20 +28,18 @@ const bench = {
   trackingType: "weight_reps",
 } as unknown as Exercise;
 
-function exercise(id: string, setIds: string[]): WorkoutDetailFormExercise {
+function exercise(id: string, setIds: string[]): WorkoutEditorExercise {
   return {
     id,
     workoutSessionId: "s-1",
     exerciseId: bench.id,
-    orderIndex: 0,
     notes: null,
     createdAt: T,
     updatedAt: T,
     exercise: bench,
-    sets: setIds.map((setId, index) => ({
+    sets: setIds.map((setId) => ({
       id: setId,
       workoutSessionExerciseId: id,
-      orderIndex: index,
       reps: 5,
       weight: 100,
       durationSeconds: null,
@@ -72,7 +69,7 @@ describe("draft edits", () => {
   test("adding a set to a past workout gives an editable, unticked row (review H3)", () => {
     const next = addDraftSet([exercise("e-1", ["s-a"])], "e-1");
     const added = next[0].sets[1];
-    expect(isDraftId(added.id)).toBe(true);
+    expect(added.id).not.toBe("s-a");
     expect(added).toMatchObject({
       reps: null,
       weight: null,
@@ -119,16 +116,17 @@ describe("draft edits", () => {
     expect(moveDraftExercise(start, 1, 2)).toBe(start);
   });
 
-  test("an added exercise starts empty with a draft id", () => {
+  test("an added exercise starts empty with an id of its own", () => {
     const next = addDraftExercise([], bench, "s-1");
+    const again = addDraftExercise(next, bench, "s-1");
     expect(next).toHaveLength(1);
-    expect(isDraftId(next[0].id)).toBe(true);
+    expect(again[1].id).not.toBe(next[0].id);
     expect(next[0]).toMatchObject({ exerciseId: bench.id, sets: [] });
   });
 });
 
 describe("toCompletedWorkoutDraft", () => {
-  test("draft rows become new rows; kept rows keep their ids, in display order", () => {
+  test("every row keeps its id (draft ids too), in display order", () => {
     let exercises = [exercise("e-1", ["s-a"])];
     exercises = addDraftSet(exercises, "e-1");
     exercises = addDraftExercise(exercises, bench, "s-1");
@@ -136,8 +134,15 @@ describe("toCompletedWorkoutDraft", () => {
 
     const draft = toCompletedWorkoutDraft(values({ exercises, notes: "  " }));
     expect(draft.notes).toBeNull();
-    expect(draft.exercises.map((row) => row.id)).toEqual([null, "e-1"]);
-    expect(draft.exercises[1].sets.map((set) => set.id)).toEqual(["s-a", null]);
+    // The repository saves ids the workout doesn't have as new rows.
+    expect(draft.exercises.map((row) => row.id)).toEqual([
+      exercises[0].id,
+      "e-1",
+    ]);
+    expect(draft.exercises[1].sets.map((set) => set.id)).toEqual([
+      "s-a",
+      exercises[1].sets[1].id,
+    ]);
     expect(draft.exercises[1].sets[0]).toMatchObject({
       isCompleted: true,
       reps: 5,

@@ -5,7 +5,7 @@ import type {
   RemoteExercise,
 } from "@/features/exercises/types";
 import {
-  mapWgerExerciseToSearchResult,
+  mapWgerExercise,
   mapWgerSearchResponse,
 } from "@/services/wger/mappers";
 import {
@@ -192,18 +192,27 @@ function appendList(
   });
 }
 
+/** The page and page size a search asks for, defaulted. */
+function pagePosition(request: WgerExerciseSearchRequest): {
+  page: number;
+  limit: number;
+} {
+  return {
+    page: request.page && request.page > 0 ? request.page : 1,
+    limit:
+      request.limit && request.limit > 0 ? request.limit : EXERCISE_PAGE_SIZE,
+  };
+}
+
 /** The query string of an exercise search - pure, so it is unit-tested. */
 export function buildExerciseSearchParams(
   request: WgerExerciseSearchRequest,
 ): URLSearchParams {
-  const page = request.page && request.page > 0 ? request.page : 1;
-  const limit =
-    request.limit && request.limit > 0 ? request.limit : EXERCISE_PAGE_SIZE;
+  const { page, limit } = pagePosition(request);
 
   const params = new URLSearchParams({
     offset: String(toOffset(page, limit)),
     limit: String(limit),
-    language__code: "en",
   });
 
   if (request.query?.trim()) params.set("name__search", request.query.trim());
@@ -280,14 +289,15 @@ export async function searchWgerExercises(
   const params = buildExerciseSearchParams(request);
   const url = `${WGER_BASE_URL}/exerciseinfo/?${params.toString()}`;
   const response = await fetchWger(url, wgerExerciseInfoListSchema, options);
-  return mapWgerSearchResponse(response);
+  return mapWgerSearchResponse(response, pagePosition(request));
 }
 
+/** Null when WGER has no English name for the exercise (see `mapWgerExercise`). */
 export async function getWgerExerciseById(
   exerciseId: number,
   options?: WgerRequestOptions,
-): Promise<RemoteExercise> {
+): Promise<RemoteExercise | null> {
   const url = `${WGER_BASE_URL}/exerciseinfo/${exerciseId}/`;
   const response = await fetchWger(url, wgerExerciseInfoSchema, options);
-  return mapWgerExerciseToSearchResult(response);
+  return mapWgerExercise(response);
 }

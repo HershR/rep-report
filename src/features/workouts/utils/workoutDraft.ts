@@ -4,9 +4,9 @@ import type { Exercise } from "@/features/exercises/types";
 import type { CompletedWorkoutDraft } from "@/features/workouts/repositories/workoutRepository";
 import type {
   SetValuesPatch,
-  WorkoutDetailFormExercise,
-  WorkoutDetailFormSet,
   WorkoutDetailFormValues,
+  WorkoutEditorExercise,
+  WorkoutEditorSet,
   WorkoutSessionDetails,
 } from "@/features/workouts/types";
 
@@ -16,18 +16,12 @@ import type {
  * over the exercise list, so the editor and the tests share the same rules.
  *
  * Rows added during an edit get a draft id (for React keys and the set-level
- * callbacks); they become null - "create this row" - when the draft is saved.
- * Order is the array order; `orderIndex` on draft rows is never read.
+ * callbacks). `saveCompletedWorkout` keeps only ids the workout already has,
+ * so a draft id is saved as a new row. Order is the array order.
  */
 
-const DRAFT_ID_PREFIX = "draft-";
-
-export function createDraftId(): string {
-  return `${DRAFT_ID_PREFIX}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-export function isDraftId(id: string): boolean {
-  return id.startsWith(DRAFT_ID_PREFIX);
+function createDraftId(): string {
+  return `draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export function workoutFormValuesFrom(
@@ -43,18 +37,17 @@ export function workoutFormValuesFrom(
 }
 
 export function addDraftExercise(
-  exercises: WorkoutDetailFormExercise[],
+  exercises: WorkoutEditorExercise[],
   exercise: Exercise,
   workoutSessionId: string,
   now: string = new Date().toISOString(),
-): WorkoutDetailFormExercise[] {
+): WorkoutEditorExercise[] {
   return [
     ...exercises,
     {
       id: createDraftId(),
       workoutSessionId,
       exerciseId: exercise.id,
-      orderIndex: exercises.length,
       notes: null,
       createdAt: now,
       updatedAt: now,
@@ -65,19 +58,19 @@ export function addDraftExercise(
 }
 
 export function removeDraftExercise(
-  exercises: WorkoutDetailFormExercise[],
+  exercises: WorkoutEditorExercise[],
   workoutSessionExerciseId: string,
-): WorkoutDetailFormExercise[] {
+): WorkoutEditorExercise[] {
   return exercises.filter(
     (exercise) => exercise.id !== workoutSessionExerciseId,
   );
 }
 
 export function moveDraftExercise(
-  exercises: WorkoutDetailFormExercise[],
+  exercises: WorkoutEditorExercise[],
   from: number,
   to: number,
-): WorkoutDetailFormExercise[] {
+): WorkoutEditorExercise[] {
   if (from === to || to < 0 || to >= exercises.length) return exercises;
   const next = [...exercises];
   const [moved] = next.splice(from, 1);
@@ -86,16 +79,15 @@ export function moveDraftExercise(
 }
 
 export function addDraftSet(
-  exercises: WorkoutDetailFormExercise[],
+  exercises: WorkoutEditorExercise[],
   workoutSessionExerciseId: string,
   now: string = new Date().toISOString(),
-): WorkoutDetailFormExercise[] {
+): WorkoutEditorExercise[] {
   return exercises.map((exercise) => {
     if (exercise.id !== workoutSessionExerciseId) return exercise;
-    const nextSet: WorkoutDetailFormSet = {
+    const nextSet: WorkoutEditorSet = {
       id: createDraftId(),
       workoutSessionExerciseId,
-      orderIndex: exercise.sets.length,
       reps: null,
       weight: null,
       durationSeconds: null,
@@ -113,10 +105,10 @@ export type DraftSetPatch = SetValuesPatch & { isCompleted?: boolean };
 
 /** Applies only the fields present in `patch`; returns the input when nothing changes. */
 export function updateDraftSet(
-  exercises: WorkoutDetailFormExercise[],
+  exercises: WorkoutEditorExercise[],
   setId: string,
   patch: DraftSetPatch,
-): WorkoutDetailFormExercise[] {
+): WorkoutEditorExercise[] {
   let changed = false;
   const next = exercises.map((exercise) => {
     if (!exercise.sets.some((set) => set.id === setId)) return exercise;
@@ -124,7 +116,7 @@ export function updateDraftSet(
       ...exercise,
       sets: exercise.sets.map((set) => {
         if (set.id !== setId) return set;
-        const updated: WorkoutDetailFormSet = {
+        const updated: WorkoutEditorSet = {
           ...set,
           ...(patch.reps !== undefined ? { reps: patch.reps } : {}),
           ...(patch.weight !== undefined ? { weight: patch.weight } : {}),
@@ -150,9 +142,9 @@ export function updateDraftSet(
 }
 
 export function deleteDraftSet(
-  exercises: WorkoutDetailFormExercise[],
+  exercises: WorkoutEditorExercise[],
   setId: string,
-): WorkoutDetailFormExercise[] {
+): WorkoutEditorExercise[] {
   return exercises.map((exercise) =>
     exercise.sets.some((set) => set.id === setId)
       ? { ...exercise, sets: exercise.sets.filter((set) => set.id !== setId) }
@@ -160,7 +152,7 @@ export function deleteDraftSet(
   );
 }
 
-/** The form's values as the repository saves them: draft ids become new rows. */
+/** The form's values as the repository saves them, in display order. */
 export function toCompletedWorkoutDraft(
   values: WorkoutDetailFormValues,
 ): CompletedWorkoutDraft {
@@ -170,11 +162,11 @@ export function toCompletedWorkoutDraft(
     startedAt: values.startedAt,
     completedAt: values.completedAt,
     exercises: values.exercises.map((exercise) => ({
-      id: isDraftId(exercise.id) ? null : exercise.id,
+      id: exercise.id,
       exerciseId: exercise.exerciseId,
       notes: exercise.notes,
       sets: exercise.sets.map((set) => ({
-        id: isDraftId(set.id) ? null : set.id,
+        id: set.id,
         reps: set.reps,
         weight: set.weight,
         durationSeconds: set.durationSeconds,

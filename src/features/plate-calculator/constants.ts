@@ -27,7 +27,7 @@ export const BAR_PRESETS: Record<WeightUnit, BarPreset[]> = {
  * tokens (those diverge between light/dark). Each plate is rendered with a
  * `border-border` outline so these mid-tone hues read on either theme.
  */
-export const PLATE_COLORS: Record<string, string> = {
+const PLATE_COLORS: Record<string, string> = {
   // kg
   "kg:25": "#ef4444",
   "kg:20": "#3b82f6",

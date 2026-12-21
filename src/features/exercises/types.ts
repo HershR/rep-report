@@ -62,7 +62,6 @@ export type ExerciseSearchPage = {
   items: RemoteExercise[];
   total: number;
   nextPage: number | null;
-  previousPage: number | null;
 };
 
 export type ExerciseFilterOption = {

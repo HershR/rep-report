@@ -6,6 +6,10 @@ export type PersonalRecordEntry = {
   workoutSessionId: string;
 };
 
+export type EstimatedOneRepMaxEntry = PersonalRecordEntry & {
+  estimatedOneRepMaxKg: number;
+};
+
 export type ExercisePersonalRecords = {
   exerciseId: string;
   /** Heaviest weighted set; on a tie in weight, the one with more reps. */
@@ -17,8 +21,8 @@ export type ExercisePersonalRecords = {
    * out: a light back-off set would otherwise out-rep the real working sets.
    */
   mostReps: PersonalRecordEntry | null;
-  /** Best estimated 1RM (Epley); the estimate in kg is carried in `volume`. */
-  bestEstimated1RM: PersonalRecordEntry | null;
+  /** Best estimated 1RM (Epley), and the set it was estimated from. */
+  bestEstimated1RM: EstimatedOneRepMaxEntry | null;
 };
 
 export type ExercisePersonalRecordsSummary = ExercisePersonalRecords & {

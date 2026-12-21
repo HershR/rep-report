@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, like, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { exercises, type TrackingType } from "@/db/schema";
@@ -108,16 +108,6 @@ export async function getExerciseByWgerId(
     .where(eq(exercises.wgerExerciseId, wgerExerciseId))
     .limit(1);
   return row ? mapRowToExercise(row) : null;
-}
-
-export async function listExercises(search?: string): Promise<Exercise[]> {
-  const term = search?.trim();
-  const rows = await db
-    .select()
-    .from(exercises)
-    .where(term ? like(exercises.name, `%${term}%`) : undefined)
-    .orderBy(byName);
-  return rows.map(mapRowToExercise);
 }
 
 /** Fields left `undefined` keep their value. */

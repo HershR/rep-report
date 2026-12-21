@@ -1,5 +1,13 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  check,
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 export const EXERCISE_SOURCES = ["wger", "custom"] as const;
 export type ExerciseSource = (typeof EXERCISE_SOURCES)[number];
@@ -15,7 +23,11 @@ export type TrackingType = (typeof TRACKING_TYPES)[number];
 export const SET_TYPES = ["normal", "warmup", "drop", "failure"] as const;
 export type SetType = (typeof SET_TYPES)[number];
 
-export const WORKOUT_SESSION_STATUSES = ["active", "completed", "cancelled"] as const;
+export const WORKOUT_SESSION_STATUSES = [
+  "active",
+  "completed",
+  "cancelled",
+] as const;
 export type WorkoutSessionStatus = (typeof WORKOUT_SESSION_STATUSES)[number];
 
 export const WEIGHT_UNITS = ["lb", "kg"] as const;
@@ -44,6 +56,24 @@ export type MeasurementType = (typeof MEASUREMENT_TYPES)[number];
 /** The fixed primary key of the single-row tables (`profile`, `app_settings`). */
 export const SINGLETON_ID = "singleton";
 
+/**
+ * The settings a fresh install starts with: the `app_settings` column defaults
+ * (which seed the row) and what screens show before settings load.
+ */
+export const DEFAULT_APP_SETTINGS: {
+  readonly weightUnit: WeightUnit;
+  readonly distanceUnit: DistanceUnit;
+  readonly heightUnit: HeightUnit;
+  readonly restTimerEnabled: boolean;
+  readonly restTimerDefaultSeconds: number;
+} = {
+  weightUnit: "lb",
+  distanceUnit: "mi",
+  heightUnit: "in",
+  restTimerEnabled: true,
+  restTimerDefaultSeconds: 90,
+};
+
 /*
  * CHECK constraints are written as raw SQL on bare column names: drizzle-kit
  * renders column references table-qualified, which a table rebuild (CREATE
@@ -51,7 +81,9 @@ export const SINGLETON_ID = "singleton";
  * user input.
  */
 function oneOf(column: string, values: readonly string[]) {
-  return sql.raw(`"${column}" IN (${values.map((value) => `'${value}'`).join(", ")})`);
+  return sql.raw(
+    `"${column}" IN (${values.map((value) => `'${value}'`).join(", ")})`,
+  );
 }
 
 function isBoolean(column: string) {
@@ -78,11 +110,19 @@ export const exercises = sqliteTable(
     // JSON arrays of names; NULL when empty.
     equipment: text("equipment", { mode: "json" }).$type<string[]>(),
     primaryMuscles: text("primary_muscles", { mode: "json" }).$type<string[]>(),
-    secondaryMuscles: text("secondary_muscles", { mode: "json" }).$type<string[]>(),
+    secondaryMuscles: text("secondary_muscles", { mode: "json" }).$type<
+      string[]
+    >(),
     imageUrl: text("image_url"),
-    isFavorite: integer("is_favorite", { mode: "boolean" }).notNull().default(false),
-    source: text("source", { enum: EXERCISE_SOURCES }).notNull().default("wger"),
-    trackingType: text("tracking_type", { enum: TRACKING_TYPES }).notNull().default("weight_reps"),
+    isFavorite: integer("is_favorite", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    source: text("source", { enum: EXERCISE_SOURCES })
+      .notNull()
+      .default("wger"),
+    trackingType: text("tracking_type", { enum: TRACKING_TYPES })
+      .notNull()
+      .default("weight_reps"),
     ...timestampColumns,
   },
   (table) => [
@@ -90,7 +130,10 @@ export const exercises = sqliteTable(
     // Names sort case-insensitively ("push day" before "Upper").
     index("exercises_name_idx").on(sql.raw(`"name" COLLATE NOCASE`)),
     check("exercises_source_check", oneOf("source", EXERCISE_SOURCES)),
-    check("exercises_tracking_type_check", oneOf("tracking_type", TRACKING_TYPES)),
+    check(
+      "exercises_tracking_type_check",
+      oneOf("tracking_type", TRACKING_TYPES),
+    ),
     check("exercises_is_favorite_check", isBoolean("is_favorite")),
     // A WGER exercise always carries its WGER id; a custom one never does.
     check(
@@ -152,13 +195,17 @@ export const workoutSessions = sqliteTable(
   "workout_sessions",
   {
     id: text("id").primaryKey().notNull(),
-    templateId: text("template_id").references(() => workoutTemplates.id, { onDelete: "set null" }),
+    templateId: text("template_id").references(() => workoutTemplates.id, {
+      onDelete: "set null",
+    }),
     name: text("name").notNull(),
     startedAt: text("started_at").notNull(),
     completedAt: text("completed_at"),
     durationSeconds: integer("duration_seconds"),
     notes: text("notes"),
-    status: text("status", { enum: WORKOUT_SESSION_STATUSES }).notNull().default("active"),
+    status: text("status", { enum: WORKOUT_SESSION_STATUSES })
+      .notNull()
+      .default("active"),
     ...timestampColumns,
   },
   (table) => [
@@ -170,7 +217,10 @@ export const workoutSessions = sqliteTable(
     uniqueIndex("workout_sessions_one_active_uidx")
       .on(table.status)
       .where(sql`${table.status} = 'active'`),
-    check("workout_sessions_status_check", oneOf("status", WORKOUT_SESSION_STATUSES)),
+    check(
+      "workout_sessions_status_check",
+      oneOf("status", WORKOUT_SESSION_STATUSES),
+    ),
   ],
 );
 
@@ -206,7 +256,9 @@ export const workoutSets = sqliteTable(
     weight: real("weight"),
     durationSeconds: integer("duration_seconds"),
     distance: real("distance"),
-    isCompleted: integer("is_completed", { mode: "boolean" }).notNull().default(false),
+    isCompleted: integer("is_completed", { mode: "boolean" })
+      .notNull()
+      .default(false),
     setType: text("set_type", { enum: SET_TYPES }).notNull().default("normal"),
     ...timestampColumns,
   },
@@ -233,7 +285,9 @@ export const measurements = sqliteTable(
   "measurements",
   {
     id: text("id").primaryKey().notNull(),
-    measurementType: text("measurement_type", { enum: MEASUREMENT_TYPES }).notNull(),
+    measurementType: text("measurement_type", {
+      enum: MEASUREMENT_TYPES,
+    }).notNull(),
     // Canonical: kg for weight, cm for every other type.
     value: real("value").notNull(),
     measuredAt: text("measured_at").notNull(),
@@ -242,8 +296,14 @@ export const measurements = sqliteTable(
   },
   (table) => [
     // Every read is one type in date order.
-    index("measurements_type_measured_at_idx").on(table.measurementType, table.measuredAt),
-    check("measurements_type_check", oneOf("measurement_type", MEASUREMENT_TYPES)),
+    index("measurements_type_measured_at_idx").on(
+      table.measurementType,
+      table.measuredAt,
+    ),
+    check(
+      "measurements_type_check",
+      oneOf("measurement_type", MEASUREMENT_TYPES),
+    ),
   ],
 );
 
@@ -252,39 +312,44 @@ export const appSettings = sqliteTable(
   "app_settings",
   {
     id: text("id").primaryKey().notNull().default(SINGLETON_ID),
-    weightUnit: text("weight_unit", { enum: WEIGHT_UNITS }).notNull().default("lb"),
-    distanceUnit: text("distance_unit", { enum: DISTANCE_UNITS }).notNull().default("mi"),
-    heightUnit: text("height_unit", { enum: HEIGHT_UNITS }).notNull().default("in"),
-    restTimerEnabled: integer("rest_timer_enabled", { mode: "boolean" }).notNull().default(true),
-    restTimerDefaultSeconds: integer("rest_timer_default_seconds").notNull().default(90),
+    weightUnit: text("weight_unit", { enum: WEIGHT_UNITS })
+      .notNull()
+      .default(DEFAULT_APP_SETTINGS.weightUnit),
+    distanceUnit: text("distance_unit", { enum: DISTANCE_UNITS })
+      .notNull()
+      .default(DEFAULT_APP_SETTINGS.distanceUnit),
+    heightUnit: text("height_unit", { enum: HEIGHT_UNITS })
+      .notNull()
+      .default(DEFAULT_APP_SETTINGS.heightUnit),
+    restTimerEnabled: integer("rest_timer_enabled", { mode: "boolean" })
+      .notNull()
+      .default(DEFAULT_APP_SETTINGS.restTimerEnabled),
+    restTimerDefaultSeconds: integer("rest_timer_default_seconds")
+      .notNull()
+      .default(DEFAULT_APP_SETTINGS.restTimerDefaultSeconds),
     ...timestampColumns,
   },
   () => [
     check("app_settings_singleton_check", isSingleton()),
     check("app_settings_weight_unit_check", oneOf("weight_unit", WEIGHT_UNITS)),
-    check("app_settings_distance_unit_check", oneOf("distance_unit", DISTANCE_UNITS)),
+    check(
+      "app_settings_distance_unit_check",
+      oneOf("distance_unit", DISTANCE_UNITS),
+    ),
     check("app_settings_height_unit_check", oneOf("height_unit", HEIGHT_UNITS)),
-    check("app_settings_rest_timer_enabled_check", isBoolean("rest_timer_enabled")),
+    check(
+      "app_settings_rest_timer_enabled_check",
+      isBoolean("rest_timer_enabled"),
+    ),
   ],
 );
 
 export type Exercise = typeof exercises.$inferSelect;
-export type InsertExercise = typeof exercises.$inferInsert;
 export type WorkoutTemplate = typeof workoutTemplates.$inferSelect;
-export type InsertWorkoutTemplate = typeof workoutTemplates.$inferInsert;
-export type WorkoutTemplateExercise = typeof workoutTemplateExercises.$inferSelect;
-export type InsertWorkoutTemplateExercise = typeof workoutTemplateExercises.$inferInsert;
+export type WorkoutTemplateExercise =
+  typeof workoutTemplateExercises.$inferSelect;
 export type WorkoutTemplateSet = typeof workoutTemplateSets.$inferSelect;
-export type InsertWorkoutTemplateSet = typeof workoutTemplateSets.$inferInsert;
 export type WorkoutSession = typeof workoutSessions.$inferSelect;
-export type InsertWorkoutSession = typeof workoutSessions.$inferInsert;
-export type WorkoutSessionExercise = typeof workoutSessionExercises.$inferSelect;
-export type InsertWorkoutSessionExercise = typeof workoutSessionExercises.$inferInsert;
-export type WorkoutSet = typeof workoutSets.$inferSelect;
-export type InsertWorkoutSet = typeof workoutSets.$inferInsert;
 export type Profile = typeof profile.$inferSelect;
-export type InsertProfile = typeof profile.$inferInsert;
 export type Measurement = typeof measurements.$inferSelect;
-export type InsertMeasurement = typeof measurements.$inferInsert;
 export type AppSettings = typeof appSettings.$inferSelect;
-export type InsertAppSettings = typeof appSettings.$inferInsert;

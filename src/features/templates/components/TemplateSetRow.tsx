@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
-import { useAppSettings } from "@/features/settings/hooks/useAppSettings";
+import type { DistanceUnit, WeightUnit } from "@/db/schema";
+import type {
+  TemplateEditorSet,
+  TemplateSetTextField,
+} from "@/features/templates/utils/templateEditorForm";
 import { useUnitTextInput } from "@/features/workouts/hooks/useUnitTextInput";
 import {
   formatDurationInput,
@@ -22,18 +26,12 @@ import {
 
 type TemplateSetRowProps = {
   index: number;
-  repsText: string;
-  /** Canonical kg as text, as the editor form holds it. */
-  weightText: string;
-  /** Seconds as text. */
-  durationText: string;
-  /** Canonical km as text. */
-  distanceText: string;
+  /** As the editor form holds it: numbers as canonical text. */
+  set: TemplateEditorSet;
   isCardio: boolean;
-  onChangeReps: (value: string) => void;
-  onChangeWeight: (value: string) => void;
-  onChangeDuration: (value: string) => void;
-  onChangeDistance: (value: string) => void;
+  weightUnit: WeightUnit;
+  distanceUnit: DistanceUnit;
+  onChange: (field: TemplateSetTextField, value: string) => void;
   onDelete: () => void;
 };
 
@@ -44,44 +42,35 @@ function toFormText(value: number | null): string {
 
 export function TemplateSetRow({
   index,
-  repsText,
-  weightText,
-  durationText,
-  distanceText,
+  set,
   isCardio,
-  onChangeReps,
-  onChangeWeight,
-  onChangeDuration,
-  onChangeDistance,
+  weightUnit,
+  distanceUnit,
+  onChange,
   onDelete,
 }: TemplateSetRowProps) {
-  const { distanceUnit, weightUnit } = useAppSettings();
-
   // Each field resolves against the value it had when focused, so retyping a
-  // converted weight can't drift it, and commits while typing so Save with a
-  // field still focused keeps what was typed.
+  // converted weight can't drift it (and, like every unit field, commits while
+  // typing, so Save with a field still focused keeps what was typed).
   const duration = useUnitTextInput({
-    value: parseDecimal(durationText),
+    value: parseDecimal(set.durationText),
     toText: secondsToDurationDisplay,
     parse: parseDurationText,
     formatText: formatDurationInput,
-    commitWhileTyping: true,
-    onCommit: (seconds) => onChangeDuration(toFormText(seconds)),
+    onCommit: (seconds) => onChange("durationText", toFormText(seconds)),
   });
   const distance = useUnitTextInput({
-    value: parseDecimal(distanceText),
+    value: parseDecimal(set.distanceText),
     toText: (km) => distanceToText(km, distanceUnit),
     parse: (text, snapshot) =>
       resolveDistanceText(text, distanceUnit, [snapshot]),
-    commitWhileTyping: true,
-    onCommit: (km) => onChangeDistance(toFormText(km)),
+    onCommit: (km) => onChange("distanceText", toFormText(km)),
   });
   const weight = useUnitTextInput({
-    value: parseDecimal(weightText),
+    value: parseDecimal(set.weightText),
     toText: (kg) => weightToText(kg, weightUnit),
     parse: (text, snapshot) => resolveWeightText(text, weightUnit, [snapshot]),
-    commitWhileTyping: true,
-    onCommit: (kg) => onChangeWeight(toFormText(kg)),
+    onCommit: (kg) => onChange("weightText", toFormText(kg)),
   });
 
   return (
@@ -110,9 +99,11 @@ export function TemplateSetRow({
         <>
           <Input
             className="h-11 flex-1 px-2 text-center font-mono-semibold text-[17px]"
-            value={repsText}
+            value={set.repsText}
             // Reps are whole numbers: keep only digits.
-            onChangeText={(text) => onChangeReps(text.replace(/\D/g, ""))}
+            onChangeText={(text) =>
+              onChange("repsText", text.replace(/\D/g, ""))
+            }
             keyboardType="number-pad"
           />
           <Input

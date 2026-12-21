@@ -160,7 +160,6 @@ function page(ids: number[]): ExerciseSearchPage {
     items: ids.map(result),
     total: 99,
     nextPage: null,
-    previousPage: null,
   };
 }
 
