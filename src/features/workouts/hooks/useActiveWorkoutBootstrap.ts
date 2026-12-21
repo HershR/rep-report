@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   repeatWorkout,
   startWorkout,
-} from "@/features/workouts/repositories/workoutRepository";
+} from "@/features/workouts/repositories/activeWorkoutRepository";
 import {
   setActiveWorkoutCache,
   useActiveWorkoutQuery,

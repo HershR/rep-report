@@ -3,7 +3,7 @@ import {
   parseDurationText,
   formatDurationInput,
   secondsToDurationDisplay,
-} from "@/features/workouts/utils/durationInput";
+} from "@/lib/durationInput";
 
 describe("formatDurationInput", () => {
   test.each([

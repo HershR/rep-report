@@ -8,7 +8,7 @@ import {
   type UnitTextConfig,
   type UnitTextEditing,
   type UnitTextSettled,
-} from "@/features/workouts/utils/unitTextInput";
+} from "@/lib/unitTextInput";
 
 /**
  * How long a left field keeps showing what was typed while the stored value

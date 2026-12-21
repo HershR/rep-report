@@ -5,7 +5,7 @@ import { toast } from "sonner-native";
 import { Icon } from "@/components/ui/icon";
 import type { WeightUnit } from "@/db/schema";
 import type { SetPrResult } from "@/features/personal-records/types";
-import type { FinishWorkoutOutcome } from "@/features/workouts/repositories/workoutRepository";
+import type { FinishWorkoutOutcome } from "@/features/workouts/repositories/activeWorkoutRepository";
 import { THEME } from "@/lib/theme";
 import { weightToText } from "@/lib/units";
 

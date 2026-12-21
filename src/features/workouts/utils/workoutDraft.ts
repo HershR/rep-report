@@ -1,7 +1,7 @@
 import { addDays, set as setDateParts } from "date-fns";
 
 import type { Exercise } from "@/features/exercises/types";
-import type { CompletedWorkoutDraft } from "@/features/workouts/repositories/workoutRepository";
+import type { CompletedWorkoutDraft } from "@/features/workouts/repositories/completedWorkoutRepository";
 import type {
   SetValuesPatch,
   WorkoutDetailFormValues,

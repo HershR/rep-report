@@ -10,12 +10,12 @@ import type {
   TemplateEditorSet,
   TemplateSetTextField,
 } from "@/features/templates/utils/templateEditorForm";
-import { useUnitTextInput } from "@/features/workouts/hooks/useUnitTextInput";
+import { useUnitTextInput } from "@/hooks/useUnitTextInput";
 import {
   formatDurationInput,
   parseDurationText,
   secondsToDurationDisplay,
-} from "@/features/workouts/utils/durationInput";
+} from "@/lib/durationInput";
 import {
   distanceToText,
   parseDecimal,
