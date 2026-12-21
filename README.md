@@ -93,7 +93,7 @@ npm run lint         # eslint
 npm run format       # prettier
 ```
 
-`npm run android` does a full native build of a development client. You only need them when native dependencies change.
+`npm run android` does a full native build of a development client. You only need it when native dependencies change.
 
 ### Database changes
 
@@ -104,6 +104,11 @@ npx drizzle-kit generate
 ```
 
 Migrations go into `src/db/migrations/` and run automatically the next time the app starts. Read the generated SQL before committing it, since drizzle-kit gets a few SQLite cases wrong.
+
+## Contributing
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) covers setup, demo data, the checks a change must pass, and a checklist for forking the app.
+- [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code fits together, with diagrams of startup, data flow and the live workout.
 
 ## Credits
 
