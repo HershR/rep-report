@@ -2,6 +2,7 @@ import {
   getCompletedWorkoutDailyTotals,
   getCompletedWorkoutVolumeTotals,
   getCompletedWorkoutsByDate,
+  getFirstCompletedWorkoutAt,
 } from "@/features/workouts/repositories/workoutHistoryRepository";
 import type { WorkoutSessionDetails } from "@/features/workouts/types";
 
@@ -136,5 +137,17 @@ describe("history aggregates", () => {
         since: "2026-03-05T00:00:00.000Z",
       }),
     ).toEqual([{ t: new Date(2026, 2, 10).getTime(), totalVolumeKg: 80 }]);
+  });
+
+  test("the first completed workout is the earliest finish, whatever it logged", async () => {
+    expect(await getFirstCompletedWorkoutAt()).toBeNull();
+
+    seedSession("live", "active");
+    expect(await getFirstCompletedWorkoutAt()).toBeNull();
+
+    seedSession("later", "completed", "2026-03-10T13:00:00.000Z");
+    // No sets at all: it still marks when the user's history starts.
+    seedSession("first", "completed", "2026-02-01T13:00:00.000Z");
+    expect(await getFirstCompletedWorkoutAt()).toBe("2026-02-01T13:00:00.000Z");
   });
 });

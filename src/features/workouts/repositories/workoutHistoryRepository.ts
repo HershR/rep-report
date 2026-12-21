@@ -2,7 +2,7 @@
  * Reads over completed workouts: one day's sessions, and the aggregates the
  * history, Today and trend screens show (daily totals, weekly progress, volume).
  */
-import { and, count, eq, gte, isNotNull, lte, ne, sql } from "drizzle-orm";
+import { and, count, eq, gte, isNotNull, lte, min, ne, sql } from "drizzle-orm";
 import { differenceInCalendarDays, startOfWeek, subWeeks } from "date-fns";
 
 import { db } from "@/db/client";
@@ -146,6 +146,18 @@ export async function getWeekProgress(day: Date): Promise<WeeklyProgress> {
     previousSessionCount,
     activitySeconds,
   };
+}
+
+/**
+ * When the earliest completed workout finished (UTC ISO), or null with none:
+ * how far back the user's history reaches.
+ */
+export async function getFirstCompletedWorkoutAt(): Promise<string | null> {
+  const [row] = await db
+    .select({ completedAt: min(workoutSessions.completedAt) })
+    .from(workoutSessions)
+    .where(completedSession);
+  return row?.completedAt ?? null;
 }
 
 /**

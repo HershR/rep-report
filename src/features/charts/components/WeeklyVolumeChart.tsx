@@ -55,10 +55,11 @@ export function WeeklyVolumeChart() {
   });
   const totalKg = weeks.reduce((sum, week) => sum + week.volumeKg, 0);
   const total = Math.round(toDisplayWeight(totalKg, weightUnit));
-  // Against an empty earlier window a percentage would be a division by zero
-  // dressed up as "+100%"; DeltaPill hides a zero.
+  // No trend against an earlier window the user's history doesn't fully cover
+  // (null) or one with no volume, where a percentage would be a division by
+  // zero dressed up as "+100%"; DeltaPill hides a zero.
   const percentChange =
-    previousTotalKg > 0
+    previousTotalKg !== null && previousTotalKg > 0
       ? Math.round(((totalKg - previousTotalKg) / previousTotalKg) * 100)
       : 0;
   const currentValue = rows[lastIndex].current;
