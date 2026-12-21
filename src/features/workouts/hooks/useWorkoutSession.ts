@@ -5,7 +5,7 @@ import {
   getWorkoutSessionDetailsById,
   saveCompletedWorkout,
   type CompletedWorkoutDraft,
-} from "@/features/workouts/repositories/workoutRepository";
+} from "@/features/workouts/repositories/completedWorkoutRepository";
 import { invalidateWorkoutDerivedQueries } from "@/features/workouts/hooks/invalidateWorkoutDerivedQueries";
 import { workoutKeys } from "@/features/workouts/queryKeys";
 

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { startOfWeek } from "date-fns";
 
-import { getWeekProgress } from "@/features/workouts/repositories/workoutRepository";
+import { getWeekProgress } from "@/features/workouts/repositories/workoutHistoryRepository";
 import { workoutKeys } from "@/features/workouts/queryKeys";
 import { useToday } from "@/hooks/useToday";
 

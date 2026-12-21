@@ -7,7 +7,7 @@ import {
   mondayOf,
   weeklyVolumeSince,
 } from "@/features/charts/weeklyVolume";
-import { getCompletedWorkoutVolumeTotals } from "@/features/workouts/repositories/workoutRepository";
+import { getCompletedWorkoutVolumeTotals } from "@/features/workouts/repositories/workoutHistoryRepository";
 import { useToday } from "@/hooks/useToday";
 
 export const WEEKLY_VOLUME_WEEKS = 8;

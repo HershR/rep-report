@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useState } from "react";
 
-import { getCompletedWorkoutsByDate } from "@/features/workouts/repositories/workoutRepository";
+import { getCompletedWorkoutsByDate } from "@/features/workouts/repositories/workoutHistoryRepository";
 import { workoutKeys } from "@/features/workouts/queryKeys";
 import { useToday } from "@/hooks/useToday";
 

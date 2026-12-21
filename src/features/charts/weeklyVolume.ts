@@ -1,6 +1,6 @@
 import { startOfWeek, subWeeks } from "date-fns";
 
-import type { WorkoutVolumePoint } from "@/features/workouts/repositories/workoutRepository";
+import type { WorkoutVolumePoint } from "@/features/workouts/repositories/workoutHistoryRepository";
 
 export type WeekBucket = {
   /** Epoch ms of the week's local Monday midnight. */

@@ -18,7 +18,7 @@ import {
   restoreWorkoutExercise,
   startWorkout,
   updateSet,
-} from "@/features/workouts/repositories/workoutRepository";
+} from "@/features/workouts/repositories/activeWorkoutRepository";
 import { invalidateWorkoutDerivedQueries } from "@/features/workouts/hooks/invalidateWorkoutDerivedQueries";
 import { workoutKeys } from "@/features/workouts/queryKeys";
 import type {
