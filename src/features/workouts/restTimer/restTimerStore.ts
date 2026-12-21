@@ -18,7 +18,7 @@ import {
 /**
  * The rest countdown between sets. It lives here rather than in the workout
  * screen so it survives that screen unmounting: hiding the workout to the mini
- * bar used to drop a running rest with no alert at all.
+ * bar must not drop a running rest.
  *
  * Time is derived from a wall-clock `endsAt`, so it stays right across JS
  * stalls and backgrounding; the 1s ticker only drives re-renders and spots the

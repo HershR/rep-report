@@ -20,8 +20,8 @@ import { settingsKeys } from "@/features/settings/queryKeys";
 /**
  * The root layout loads this before mounting any screen, and a restore or wipe
  * refetches it in place rather than resetting it, so screens never see the
- * defaults below while real settings exist. A metric user's input briefly
- * parsed as lb used to be stored that way.
+ * defaults below while real settings exist. Otherwise a metric user's input
+ * could be parsed as lb, the default, and stored that way.
  */
 export const appSettingsQueryOptions = queryOptions({
   queryKey: settingsKeys.appSettings(),
