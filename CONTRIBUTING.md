@@ -87,7 +87,7 @@ npx expo export --platform ios --output-dir dist-ci
   );
   ```
 
-  See [`tests/features/workouts/workoutRepository.test.ts`](tests/features/workouts/workoutRepository.test.ts).
+  See [`tests/features/workouts/activeWorkoutRepository.test.ts`](tests/features/workouts/activeWorkoutRepository.test.ts). Tests that need the same rows share builders such as `tests/helpers/workoutRows.ts`.
 
 - **Components** are tested with `@testing-library/react-native` (`*.test.tsx`, see `tests/features/exercises/components/`). Mock the repository the hooks call, and give the test's `QueryClient` `gcTime: Infinity` so no timer keeps Jest running.
 - **If a new import fails to parse** in Jest, the package probably ships untranspiled code. Add it to `transformIgnorePatterns` in [`jest.config.js`](jest.config.js).

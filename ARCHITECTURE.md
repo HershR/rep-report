@@ -50,8 +50,8 @@ src/
   components/common/   App-level building blocks (ListRow, ConfirmDialog, state views...)
   db/                  Drizzle schema, migrations, migration runner, dev demo data
   services/wger/       WGER API client, zod schemas, mappers
-  lib/                 Shared helpers: units, theme, colours, query client
-  hooks/               Shared hooks (useToday)
+  lib/                 Shared helpers: units, number and duration input, theme, colours, query client
+  hooks/               Shared hooks (useToday, useUnitTextInput)
 tests/                 Jest tests, mirroring src/
 design/                HTML design mockups
 ```
@@ -70,10 +70,16 @@ design/                HTML design mockups
 | `plate-calculator` | Plate maths and its screen                                                                  |
 | `developer`        | The dev-only Settings section (demo data)                                                   |
 
-Features import from each other where they need to. Two places where shared code sits inside one feature:
+Features import from each other where they need to. Code that several features use lives outside them, in `src/lib/` or `src/hooks/`. One exception: the Saved tab's logic lives in `exercises` but also lists templates.
 
-- `useUnitTextInput` and `durationInput` live in `workouts` but the template editor uses them too.
-- The Saved tab's logic lives in `exercises` but also lists templates.
+The `workouts` repositories are split by job:
+
+| File                            | Holds                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `activeWorkoutRepository.ts`    | The workout in progress: start, repeat, every live edit, finish, discard |
+| `workoutHistoryRepository.ts`   | A day's finished workouts and the history stats (daily, weekly, volume)  |
+| `completedWorkoutRepository.ts` | One finished workout: load, save the history editor's changes, delete    |
+| `hydrateSessions.ts`            | Loads sessions with their exercises and sets; shared by the three above  |
 
 ## Startup and routing
 
@@ -145,7 +151,7 @@ erDiagram
 
 ### Transactions are synchronous
 
-On expo-sqlite, `db.transaction` commits as soon as its callback returns. An `async` callback commits early, with no error. So: do the async reads first, then run a synchronous transaction that uses only `.get()`, `.all()` and `.run()`. See `finishWorkout` and `saveCompletedWorkout` in [`workoutRepository.ts`](src/features/workouts/repositories/workoutRepository.ts).
+On expo-sqlite, `db.transaction` commits as soon as its callback returns. An `async` callback commits early, with no error. So: do the async reads first, then run a synchronous transaction that uses only `.get()`, `.all()` and `.run()`. See `finishWorkout` in [`activeWorkoutRepository.ts`](src/features/workouts/repositories/activeWorkoutRepository.ts) and `saveCompletedWorkout` in [`completedWorkoutRepository.ts`](src/features/workouts/repositories/completedWorkoutRepository.ts).
 
 ### Migrations
 
@@ -180,7 +186,7 @@ sequenceDiagram
     participant Hook as useActiveWorkoutEditor
     participant Queue as SetUpdateQueue
     participant Mutation as updateSet mutation
-    participant Repo as workoutRepository
+    participant Repo as activeWorkoutRepository
     participant Timer as restTimerStore
     User->>Editor: enters reps and weight, taps Log
     Editor->>Hook: actions.setCompleted(setId, true, values)
