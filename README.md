@@ -8,6 +8,8 @@ I started this project to keep track of my own training and to quickly find what
 
 Everything stays on your phone. There's no account and no cloud sync. The only network call the app makes is to the [WGER](https://wger.de) exercise database when you search for exercises.
 
+**[Download the latest APK](https://github.com/HershR/rep-report/releases/latest)** from the Releases page. If you're coming from v1, export a backup in v1 before installing, then restore it in v2 from Settings.
+
 ## Screenshots
 
 <p>
